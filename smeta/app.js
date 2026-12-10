@@ -2498,10 +2498,10 @@
     var voiceUserStopped = false;
     var voiceAccumulatedText = '';
     var voiceRestartCount = 0;
-    var VOICE_PAUSE_ALL_MS = 4500;
-    var VOICE_INITIAL_ALL_MS = 9000;
-    var VOICE_PAUSE_FIELD_MS = 3200;
-    var VOICE_INITIAL_FIELD_MS = 6500;
+    var VOICE_PAUSE_ALL_MS = 6000;
+    var VOICE_INITIAL_ALL_MS = 10000;
+    var VOICE_PAUSE_FIELD_MS = 4000;
+    var VOICE_INITIAL_FIELD_MS = 8000;
 
     function clearVoiceTimers() {
       if (voiceSilenceTimer) {
@@ -2518,10 +2518,12 @@
       isVoiceRecording = recording;
       var activeKey = fieldKey || voiceActiveField || 'all';
       var micBtn = document.getElementById('voice-mic-btn');
+      var textEl = document.getElementById('voice-text-input');
+      var hasExistingText = Boolean(textEl && textEl.value.trim());
       micBtn.classList.toggle('recording', recording && activeKey === 'all');
       micBtn.textContent = (recording && activeKey === 'all')
         ? '⏹ Нажмите, чтобы остановить запись'
-        : '🎤 Нажмите и продиктуйте весь заказ';
+        : (hasExistingText ? '🎤 Продолжить диктовку (дополнить)' : '🎤 Нажмите и продиктуйте весь заказ');
 
       var fieldMics = document.querySelectorAll('[data-voice-field]');
       for (var i = 0; i < fieldMics.length; i++) {
@@ -2637,6 +2639,7 @@
       document.getElementById('voice-field-work').value = '';
       document.getElementById('voice-field-sum').value = '';
       document.getElementById('voice-preview-box').hidden = true;
+      setVoiceUiRecording(false, 'all');
 
       var hideClient =
         voiceTargetMode === 'append' &&
@@ -2650,7 +2653,7 @@
       document.getElementById('voice-status').textContent =
         voiceTargetMode === 'append'
           ? 'Назовите выполненную работу и сумму — добавим в текущий заказ.'
-          : 'Можно сказать всё сразу: имя, телефон, адрес, что сделали и сумму — или нажать микрофон напротив нужной строки.';
+          : 'Можно диктовать с паузами до 6 сек: имя, телефон, адрес, услугу и сумму — или нажать микрофон напротив нужной строки.';
       document.getElementById('voice-new-actions').hidden = voiceTargetMode === 'append';
       document.getElementById('btn-voice-append-now').hidden = voiceTargetMode !== 'append';
       document.getElementById('voice-modal').hidden = false;
@@ -2731,7 +2734,7 @@
         sum: 'voice-field-sum'
       };
       var fieldHints = {
-        all: 'Слушаю... Можно делать паузы до 4–5 сек. Диктуйте: имя, телефон, адрес, услугу и сумму.',
+        all: '🔴 Слушаю... Говорите с паузами до 6 сек: имя, телефон, адрес, услугу и сумму.',
         name: 'Слушаю имя клиента...',
         phone: 'Слушаю номер телефона (можно с паузами по цифрам)...',
         address: 'Слушаю адрес (улица, дом, квартира)...',
@@ -2749,7 +2752,7 @@
 
       voiceActiveField = targetField;
       voiceUserStopped = false;
-      voiceAccumulatedText = '';
+      voiceAccumulatedText = targetField === 'all' ? document.getElementById('voice-text-input').value.trim() : '';
       voiceRestartCount = 0;
       clearVoiceTimers();
 
@@ -2847,6 +2850,10 @@
               return;
             }
             cycleClosedByFatalError = true;
+            if (voiceRestartCount > 0 && (errCode === 'not-allowed' || errCode === 'service-not-allowed' || errCode === 'audio-capture')) {
+              finishVoiceSession(targetField, 'Записано! Если не успели договорить — нажмите «🎤 Продолжить диктовку», допишем дальше.');
+              return;
+            }
             if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
               finishVoiceSession(targetField, 'Нет доступа к микрофону. Разрешите микрофон в браузере или впишите данные в строки ниже.');
             } else if (errCode === 'audio-capture') {
@@ -2859,13 +2866,13 @@
           rec.onend = function () {
             if (cycleClosedByFatalError) return;
             var chunk = (cycleFinal.trim() || cycleInterim.trim());
-            if (chunk) {
+            if (chunk && voiceAccumulatedText.slice(-chunk.length) !== chunk) {
               voiceAccumulatedText = voiceAccumulatedText ? (voiceAccumulatedText + ' ' + chunk) : chunk;
             }
             var modalHidden = document.getElementById('voice-modal').hidden;
-            if (!voiceUserStopped && isVoiceRecording && !modalHidden && voiceRestartCount < 8) {
+            if (!voiceUserStopped && isVoiceRecording && !modalHidden && voiceRestartCount < 15) {
               voiceRestartCount += 1;
-              voiceRestartTimer = setTimeout(launchRecognitionCycle, 120);
+              voiceRestartTimer = setTimeout(launchRecognitionCycle, 350);
               return;
             }
             if (!voiceUserStopped) {
@@ -2893,7 +2900,24 @@
       runMasterVoiceParse();
     });
 
-    document.getElementById('voice-parse-btn').addEventListener('click', runMasterVoiceParse);
+    document.getElementById('voice-parse-btn').addEventListener('click', function () {
+      runMasterVoiceParse(false);
+    });
+    document.getElementById('voice-clear-btn').addEventListener('click', function () {
+      stopVoiceRecording();
+      voiceResult = null;
+      voiceParsedSnapshot = { workText: '', sumVal: '' };
+      voiceAccumulatedText = '';
+      document.getElementById('voice-text-input').value = '';
+      document.getElementById('voice-field-name').value = '';
+      document.getElementById('voice-field-phone').value = '';
+      document.getElementById('voice-field-address').value = '';
+      document.getElementById('voice-field-work').value = '';
+      document.getElementById('voice-field-sum').value = '';
+      document.getElementById('voice-preview-box').hidden = true;
+      document.getElementById('voice-status').textContent = 'Очищено. Нажмите на микрофон и продиктуйте заказ.';
+      setVoiceUiRecording(false, 'all');
+    });
     document.getElementById('voice-mic-btn').addEventListener('click', function () {
       startVoiceCapture('all');
     });
@@ -3012,7 +3036,16 @@
 
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
+      var hadController = Boolean(navigator.serviceWorker.controller);
+      var swReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || swReloaded) return;
+        swReloaded = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+        if (reg && reg.update) reg.update();
+      }).catch(function () {});
     }
   }
 
