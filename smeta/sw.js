@@ -1,12 +1,12 @@
-var CACHE_NAME = 'smeta-mastera-v21';
+var CACHE_NAME = 'smeta-mastera-v22';
 var ASSETS = [
   './',
   './index.html',
   './privacy.html',
-  './styles.css',
+  './styles.css?v=22',
   './presets.js',
-  './voice.js?v=21',
-  './app.js?v=21',
+  './voice.js?v=22',
+  './app.js?v=22',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',
