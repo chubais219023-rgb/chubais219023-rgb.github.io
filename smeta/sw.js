@@ -1,4 +1,4 @@
-var CACHE_NAME = 'smeta-mastera-v17';
+var CACHE_NAME = 'smeta-mastera-v18';
 var ASSETS = [
   './',
   './index.html',
