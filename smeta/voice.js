@@ -106,10 +106,10 @@
       });
   }
 
+  var MAX_REASONABLE_PRICE = 9999999;
+
   function mergeSpacedThousands(str) {
-    return String(str || '').replace(/(\d{1,3})((?:\s+\d{3})+)(?=$|[^\d])/g, function (_, head, tail) {
-      return head + tail.replace(/\s+/g, '');
-    });
+    return String(str || '').replace(/(^|[^\d\-])(\d{1,3})\s(\d{3})(?=$|[^\d\-])/g, '$1$2$3');
   }
 
   function capitalizeFirst(str) {
@@ -244,7 +244,9 @@
     if (field === 'sum') {
       var sDigits = mergeSpacedThousands(replaceSpokenNumbers(norm));
       var m = sDigits.match(/(\d+(?:[.,]\d+)?)/);
-      return m ? String(Math.round(parseFloat(m[1].replace(',', '.')))) : '';
+      if (!m) return '';
+      var sVal = Math.round(parseFloat(m[1].replace(',', '.')));
+      return (sVal >= 0 && sVal <= MAX_REASONABLE_PRICE) ? String(sVal) : '';
     }
 
     if (field === 'work') {
@@ -294,9 +296,11 @@
     }
     if (findBestPriceMatch(seg, priceList)) return false;
 
-    var m = seg.match(/^[а-яёa-z0-9][а-яёa-z0-9\s\-]{1,40}\s+(\d{1,3}(?:[\/\-]\d{1,3})?[а-яёa-z]?)(?:\s+(?:кв\.?|квартира|подъезд|этаж|корп\.?|корпус|стр\.?|строение)\s*\d+[а-яёa-z]?)?$/i);
+    var m = seg.match(/^([а-яёa-z0-9][а-яёa-z0-9\s\-]{1,40})\s+(\d{1,3}(?:[\/\-]\d{1,3})?[а-яёa-z]?)(?:\s+(?:кв\.?|квартира|подъезд|этаж|корп\.?|корпус|стр\.?|строение)\s*\d+[а-яёa-z]?)?$/i);
     if (!m) return false;
-    var houseStr = m[1];
+    var streetPart = m[1];
+    if (!/[а-яёa-z]{2,}/i.test(streetPart)) return false;
+    var houseStr = m[2];
     var leadNum = parseInt(houseStr, 10);
     var hasModifier = /[а-яёa-z\/\-]/i.test(houseStr);
     return hasModifier || (leadNum >= 1 && leadNum <= 350);
@@ -346,6 +350,11 @@
       }
       return full;
     });
+
+    // Если после обрывка цифр (телефона без кода/одной цифры) сразу идёт имя или услуга («Андрей 9306-50-05 вскрытие замка 2500»)
+    prepared = prepared
+      .replace(/([^\d,\s-])\s+(?=\d{2,6}(?:-\d{2,4}){1,3}(?=$|\s|,))/g, '$1, ')
+      .replace(/(\d{2,6}(?:-\d{2,4}){1,3})\s+(?=[а-яёa-z])/gi, '$1, ');
 
     var rawSegments = prepared.split(',');
     var result = {
@@ -397,15 +406,18 @@
           addr = mAddrWorkTail[1].trim();
           var workPartTitle = cleanWorkName(mAddrWorkTail[2]);
           var workPartPrice = Math.round(parseFloat(mAddrWorkTail[3]));
-          if (workPartTitle) {
-            result.works.push({ name: workPartTitle, qty: 1, unit: 'услуга', price: workPartPrice });
-          } else {
-            standaloneSum = workPartPrice;
+          if (workPartPrice <= MAX_REASONABLE_PRICE) {
+            if (workPartTitle) {
+              result.works.push({ name: workPartTitle, qty: 1, unit: 'услуга', price: workPartPrice });
+            } else {
+              standaloneSum = workPartPrice;
+            }
           }
         } else {
           var mAddrRubSum = addr.match(/(?:^|\s)(?:сумма|итого|цена|стоимость|вышло|взял|оплата|за)?\s*(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ль)?|р\.?)\s*$/i);
           if (mAddrRubSum && addr.replace(mAddrRubSum[0], '').trim().length >= 3) {
-            standaloneSum = Math.round(parseFloat(mAddrRubSum[1].replace(',', '.')));
+            var parsedAddrRub = Math.round(parseFloat(mAddrRubSum[1].replace(',', '.')));
+            if (parsedAddrRub <= MAX_REASONABLE_PRICE) standaloneSum = parsedAddrRub;
             addr = addr.replace(mAddrRubSum[0], '').trim();
           } else {
             var mAddrTailNum = addr.match(/^(.+\s\d{1,3}(?:[\/\-]\d{1,3})?[а-яёa-z]?)\s+(\d{3,7})$/i);
@@ -413,7 +425,7 @@
               var beforeTail = mAddrTailNum[1];
               var tailNum = parseInt(mAddrTailNum[2], 10);
               var tailPrecededByAddrWord = /(?:дом|д\.?|кв\.?|квартира|корп\.?|корпус|стр\.?|строение|оф\.?|офис|подъезд|этаж)\s*$/i.test(beforeTail);
-              if (!tailPrecededByAddrWord && tailNum >= 500) {
+              if (!tailPrecededByAddrWord && tailNum >= 500 && tailNum <= MAX_REASONABLE_PRICE) {
                 standaloneSum = tailNum;
                 addr = beforeTail.trim();
               }
@@ -433,7 +445,10 @@
       // 4. Отдельно продиктованная сумма («сумма 2800 рублей», «итого: 3500»)
       var mStandSum = seg.match(/^(?:(?:сумма|итого|всего|стоимость|цена|вышло|взял|оплата|чек)\s*[:\-]?\s*)?(?:на\s+)?(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ль)?|р\.?)?$/i);
       if (mStandSum) {
-        standaloneSum = Math.round(parseFloat(mStandSum[1].replace(',', '.')));
+        var standVal = Math.round(parseFloat(mStandSum[1].replace(',', '.')));
+        if (standVal <= MAX_REASONABLE_PRICE) {
+          standaloneSum = standVal;
+        }
         continue;
       }
 
@@ -470,8 +485,8 @@
         }
       }
 
-      // 7. Если первый короткий сегмент похож просто на имя (напр. «Алексей, 8910...»)
-      if (!result.clientName && !result.address && result.works.length === 0 && pendingWorks.length === 0 && isLikelyStandaloneName(seg)) {
+      // 7. Если первый короткий сегмент похож просто на имя (напр. «Алексей, 8910...» или «Ленина 14, Андрей»)
+      if (!result.clientName && result.works.length === 0 && pendingWorks.length === 0 && isLikelyStandaloneName(seg)) {
         result.clientName = capitalizeName(seg);
         continue;
       }
@@ -485,22 +500,26 @@
         var qty = parseFloat(mQtyPrice[1].replace(',', '.'));
         var unit = mapUnit(mQtyPrice[2] || 'шт');
         var price = Math.round(parseFloat(mQtyPrice[3].replace(',', '.')));
-        var wName = cleanWorkName(workSeg.replace(mQtyPrice[0], ''));
-        if (!wName) {
-          var matchedP = findBestPriceMatch(workSeg, priceList);
-          wName = matchedP ? matchedP.name : 'Работа мастера';
+        if (price <= MAX_REASONABLE_PRICE) {
+          var wName = cleanWorkName(workSeg.replace(mQtyPrice[0], ''));
+          if (!wName) {
+            var matchedP = findBestPriceMatch(workSeg, priceList);
+            wName = matchedP ? matchedP.name : 'Работа мастера';
+          }
+          result.works.push({ name: wName, qty: qty, unit: unit, price: price });
+          continue;
         }
-        result.works.push({ name: wName, qty: qty, unit: unit, price: price });
-        continue;
       }
 
       // 9. Работа: «название + цена»
-      var mSimplePrice = workSeg.match(/(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ль)?|р\.?)?\s*$/i);
+      var mSimplePrice = workSeg.match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ль)?|р\.?)?\s*$/i);
       if (mSimplePrice && workSeg.replace(mSimplePrice[0], '').trim().length >= 3) {
         var sPrice = Math.round(parseFloat(mSimplePrice[1].replace(',', '.')));
-        var sName = cleanWorkName(workSeg.replace(mSimplePrice[0], ''));
-        result.works.push({ name: sName, qty: 1, unit: 'услуга', price: sPrice });
-        continue;
+        if (sPrice <= MAX_REASONABLE_PRICE) {
+          var sName = cleanWorkName(workSeg.replace(mSimplePrice[0], ''));
+          result.works.push({ name: sName, qty: 1, unit: 'услуга', price: sPrice });
+          continue;
+        }
       }
 
       // 10. Описание работы без указанной цены (позже привяжем к отдельной сумме или к прайсу)
