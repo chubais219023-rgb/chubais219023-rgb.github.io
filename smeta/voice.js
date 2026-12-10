@@ -36,7 +36,8 @@
   }
 
   function replaceSpokenNumbers(str) {
-    var tokens = str.split(' ');
+    var preparedHalf = String(str || '').replace(/\s+с\s+половиной(?=$|[^а-яёa-z0-9])/gi, ' половина');
+    var tokens = preparedHalf.split(' ');
     var out = [];
     var i = 0;
 
@@ -97,9 +98,17 @@
       out.push(String(finalVal));
     }
 
-    // Дополнительно: «2.5 тысячи» или «2 тыс»
-    return out.join(' ').replace(/(\d+(?:\.\d+)?)\s*(?:тысяч[иау]?|тыс\.?)\b/gi, function (_, n) {
-      return String(Math.round(parseFloat(n) * 1000));
+    // Дополнительно: «две с половиной тысячи», «2.5 тысячи» или «2 тыс»
+    return out.join(' ')
+      .replace(/(\d+)\s+с\s+половиной(?=$|[^а-яёa-z0-9])/gi, '$1.5')
+      .replace(/(\d+(?:[.,]\d+)?)\s*(?:тысяч[иау]?|тыс\.?)(?=$|[^а-яёa-z0-9])/gi, function (_, n) {
+        return String(Math.round(parseFloat(String(n).replace(',', '.')) * 1000));
+      });
+  }
+
+  function mergeSpacedThousands(str) {
+    return String(str || '').replace(/(\d{1,3})((?:\s+\d{3})+)(?=$|[^\d])/g, function (_, head, tail) {
+      return head + tail.replace(/\s+/g, '');
     });
   }
 
@@ -193,7 +202,7 @@
     return capitalizeFirst(
       str
         .replace(/^(?:сделал|сделано|выполнил|работа|работы|услуга)\s*[:\-]?\s*/i, '')
-        .replace(/\b(?:рублей|рубля|рубль|руб|р\.?|стоимостью|ценой|на сумму|сумма|вышло|итого)\b/gi, ' ')
+        .replace(/(^|[^а-яёa-z0-9])(?:рублей|рубля|рубль|руб|р\.?|стоимостью|ценой|на сумму|сумма|вышло|итого)(?=$|[^а-яёa-z0-9])/gi, '$1 ')
         .replace(/\s+/g, ' ')
         .replace(/^[,\s.\-:]+|[,\s.\-:]+$/g, '')
     );
@@ -217,18 +226,19 @@
     }
 
     if (field === 'address') {
-      var addr = norm.replace(/^(?:адрес|объект)\s*[:\-]?\s*/i, '').replace(/^[,\s.\-]+|[,\s.\-]+$/g, '');
+      var aDigits = replaceSpokenNumbers(norm);
+      var addr = aDigits.replace(/^(?:адрес|объект)\s*[:\-]?\s*/i, '').replace(/^[,\s.\-]+|[,\s.\-]+$/g, '');
       return capitalizeFirst(addr);
     }
 
     if (field === 'sum') {
-      var sDigits = replaceSpokenNumbers(norm);
+      var sDigits = mergeSpacedThousands(replaceSpokenNumbers(norm));
       var m = sDigits.match(/(\d+(?:[.,]\d+)?)/);
       return m ? String(Math.round(parseFloat(m[1].replace(',', '.')))) : '';
     }
 
     if (field === 'work') {
-      var wDigits = replaceSpokenNumbers(norm);
+      var wDigits = mergeSpacedThousands(replaceSpokenNumbers(norm));
       var wClean = wDigits.replace(/^(?:сделал|сделано|выполнил|работа|работы|услуга)\s*[:\-]?\s*/i, '');
       var mPrice = wClean.match(/(?:на\s+сумму|сумма|стоимостью|ценой|за)?\s*(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ль)?|р\.?)?\s*$/i);
       if (mPrice && wClean.replace(mPrice[0], '').trim().length >= 3) {
@@ -248,10 +258,38 @@
     var words = seg.split(/\s+/).filter(Boolean);
     if (words.length === 0 || words.length > 2) return false;
     for (var i = 0; i < words.length; i++) {
-      if (!/^[а-яa-z-]{2,}$/i.test(words[i])) return false;
+      if (!/^[а-яёa-z-]{2,}$/i.test(words[i])) return false;
     }
-    var stopRe = /\b(?:адрес|объект|улица|проспект|переулок|бульвар|шоссе|сделал|сделано|выполнил|работа|работы|услуга|замена|установка|монтаж|ремонт|вскрытие|врезка|регулировка|поменял|заменил|установил|починил|материал|запчасть|бензин|дорога|проезд|парковка|сумма|итого|руб|рублей)\b/i;
+    var stopRe = /(?:^|[^а-яёa-z0-9])(?:адрес|объект|улица|проспект|переулок|бульвар|шоссе|дом|корпус|строение|квартира|подъезд|этаж|сделал|сделано|выполнил|работа|работы|услуга|замена|установка|монтаж|ремонт|вскрытие|врезка|регулировка|поменял|заменил|установил|починил|материал|запчасть|бензин|дорога|проезд|парковка|сумма|итого|руб|рублей)(?=$|[^а-яёa-z0-9])/i;
     return !stopRe.test(seg);
+  }
+
+  function isAddressSegment(seg) {
+    if (/^(?:адрес|объект)(?=$|[^а-яёa-z0-9])/i.test(seg)) return true;
+    var addrWordRe = /(?:^|[^а-яёa-z0-9])(?:улица|ул\.?|проспект|пр-т|пр\.|переулок|пер\.?|бульвар|бул\.?|б-р|шоссе|микрорайон|мкр\.?|площадь|пл\.?|набережная|наб\.?|аллея|тракт|тупик|дом|д\.\s*\d|корпус|корп\.?|к\.\s*\d|строение|стр\.?|квартира|кв\.?|подъезд|этаж|офис|оф\.?|литера|лит\.?|город|г\.\s*[а-яё]|поселок|пос\.?|деревня|дер\.?|село)(?=$|[^а-яёa-z0-9])/i;
+    if (addrWordRe.test(seg)) return true;
+    if (/(?:[а-яё-]+\s+проезд|проезд\s+[а-яё-]+)/i.test(seg) && !/^проезд\s+\d+(?:[.,]\d+)?\s*(?:руб|р\.?|$)/i.test(seg)) {
+      return true;
+    }
+    return false;
+  }
+
+  function isLikelyImplicitAddress(seg, result, priceList) {
+    if (result.address) return false;
+    if (/(?:^|[^а-яёa-z0-9])(?:руб(?:лей|ля|ль)?|р\.|тыс|сумм|итого|стоимост|цен|оплат|взял|чек)(?=$|[^а-яёa-z0-9])/i.test(seg)) {
+      return false;
+    }
+    if (/(?:^|[^а-яёa-z0-9])(?:сделал|сделано|выполнил|работа|работы|услуга|поменял|заменил|установил|починил|отремонтировал|вскрыл|врезал|собрал|уложил|поклеил|подключил|покрасил|замена|установка|монтаж|демонтаж|врезка|вскрытие|ремонт|регулировка|сборка|укладка|поклейка|покраска|диагностика|чистка|прочистка|навеска|подключение|материал|запчасть|деталь|купил|бензин|дорога|проезд|парковка|расходник|расход)(?=$|[^а-яёa-z0-9])/i.test(seg)) {
+      return false;
+    }
+    if (findBestPriceMatch(seg, priceList)) return false;
+
+    var m = seg.match(/^[а-яёa-z0-9][а-яёa-z0-9\s\-]{1,40}\s+(\d{1,3}(?:[\/\-]\d{1,3})?[а-яёa-z]?)(?:\s+(?:кв\.?|квартира|подъезд|этаж|корп\.?|корпус|стр\.?|строение)\s*\d+[а-яёa-z]?)?$/i);
+    if (!m) return false;
+    var houseStr = m[1];
+    var leadNum = parseInt(houseStr, 10);
+    var hasModifier = /[а-яёa-z\/\-]/i.test(houseStr);
+    return hasModifier || (leadNum >= 1 && leadNum <= 350);
   }
 
   function parseMasterSpeech(text, priceList) {
@@ -262,25 +300,25 @@
 
     var prepared = replaceSpokenNumbers(norm);
     var phoneRes = extractPhoneFromText(prepared);
-    prepared = phoneRes.rest;
+    prepared = mergeSpacedThousands(phoneRes.rest);
 
     // Умные разделители для слитной речи без запятых
     prepared = prepared
       .replace(/[;\n\r]+/g, ',')
       .replace(/\s+(?:а также|плюс|еще|также)\s+/g, ',')
-      .replace(/((?:квартира|кв\.?|подъезд|этаж|дом)\s*\d+[а-яa-z]?)\s+(?=[а-яa-z])/gi, '$1, ')
-      .replace(/(\d+(?:[.,]\d+)?\s*(?:руб(?:лей|ля|ль)?|р\.?))\s+(?=[а-яa-z])/gi, '$1, ')
-      .replace(/\s+(?=(?:имя|клиент|заказчик|зовут)\b)/gi, ', ')
-      .replace(/\s+(?=(?:адрес|объект)\b)/gi, ', ')
-      .replace(/\s+(?=(?:сделал|сделано|выполнил|работа|работы|услуга)\b)/gi, ', ')
-      .replace(/\s+(?=(?:сумма|итого|стоимость|вышло|взял|оплата|чек)\b)/gi, ', ')
-      .replace(/\s+(?=(?:материал(?:ы)?|запчасть|деталь|купил|бензин|дорога|проезд|парковка|расходник|личный расход|мой расход|расход мастера)\b)/gi, ', ')
+      .replace(/((?:квартира|кв\.?|подъезд|этаж|дом|корпус|корп\.?|строение|стр\.?|офис|оф\.?)\s*\d+(?:[\/\-]\d+)?[а-яёa-z]?)\s+(?!(?:дом|д\.|корпус|корп\.?|строение|стр\.?|квартира|кв\.?|подъезд|этаж|офис|оф\.?|литера|лит\.?)(?=$|[^а-яёa-z0-9]))(?=[а-яёa-z])/gi, '$1, ')
+      .replace(/(\d+(?:[.,]\d+)?\s*(?:руб(?:лей|ля|ль)?|р\.?))\s+(?=[а-яёa-z])/gi, '$1, ')
+      .replace(/\s+(?=(?:имя|клиент|заказчик|зовут)(?=$|[^а-яёa-z0-9]))/gi, ', ')
+      .replace(/\s+(?=(?:адрес|объект)(?=$|[^а-яёa-z0-9]))/gi, ', ')
+      .replace(/\s+(?=(?:сделал|сделано|выполнил|работа|работы|услуга)(?=$|[^а-яёa-z0-9]))/gi, ', ')
+      .replace(/\s+(?=(?:сумма|итого|стоимость|вышло|взял|оплата|чек)(?=$|[^а-яёa-z0-9]))/gi, ', ')
+      .replace(/\s+(?=(?:материал(?:ы)?|запчасть|деталь|купил|бензин|дорога|проезд|парковка|расходник|личный расход|мой расход|расход мастера)(?=$|[^а-яёa-z0-9]))/gi, ', ')
       .replace(/\s+и\s+(?=(?:клиент|заказчик|имя|адрес|улица|ул\.|проспект|материал|бензин|дорога|проезд|парковка|расход|установка|замена|монтаж|врезка|вскрытие|ремонт|сборка|укладка|поклейка|покраска|\d))/gi, ', ');
 
     // Если после имени сразу пошла улица/проспект без слова «адрес»
-    prepared = prepared.replace(/([^,])\s+(?=(?:улица|ул\.?|проспект|пр-т|переулок|пер\.?|бульвар|шоссе|проезд|микрорайон|мкр\.?|площадь|пл\.?)\s+[а-яa-z])/gi, '$1, ');
+    prepared = prepared.replace(/([^,])\s+(?=(?:улица|ул\.?|проспект|пр-т|переулок|пер\.?|бульвар|шоссе|микрорайон|мкр\.?|площадь|пл\.?|набережная|наб\.?)\s+[а-яёa-z])/gi, '$1, ');
     // Если после имени/адреса сразу пошло слово работы (напр. «замена замка...» или «поменял смеситель...»)
-    prepared = prepared.replace(/([^,])\s+(?=(?:поменял|заменил|установил|починил|отремонтировал|вскрыл|врезал|собрал|уложил|поклеил|подключил|покрасил|замена|установка|монтаж|демонтаж|врезка|вскрытие|ремонт|регулировка|сборка|укладка|поклейка|покраска|диагностика|чистка|прочистка|навеска|подключение)\b)/gi, '$1, ');
+    prepared = prepared.replace(/([^,])\s+(?=(?:поменял|заменил|установил|починил|отремонтировал|вскрыл|врезал|собрал|уложил|поклеил|подключил|покрасил|замена|установка|монтаж|демонтаж|врезка|вскрытие|ремонт|регулировка|сборка|укладка|поклейка|покраска|диагностика|чистка|прочистка|навеска|подключение)(?=$|[^а-яёa-z0-9]))/gi, '$1, ');
 
     var rawSegments = prepared.split(',');
     var result = {
@@ -294,15 +332,24 @@
     };
     var standaloneSum = null;
     var pendingWorks = [];
+    var prevWasAddress = false;
 
     for (var i = 0; i < rawSegments.length; i++) {
       var seg = rawSegments[i].replace(/^[.\s\-:]+|[.\s\-:]+$/g, '').trim();
       if (!seg) continue;
 
+      // Если в предыдущем сегменте была улица без номера дома, а в этом — сразу номер дома («улица Ленина, 15»)
+      if (prevWasAddress && result.address && !/\d/.test(result.address) && /^\d{1,3}(?:[\/\-]\d{1,3})?[а-яёa-z]?$/i.test(seg)) {
+        result.address = result.address + ', ' + seg;
+        prevWasAddress = true;
+        continue;
+      }
+
       // 1. Телефон (резервная проверка, если не вырезали на первом шаге)
       var digitsOnly = seg.replace(/[^\d]/g, '');
       if (!result.clientPhone && digitsOnly.length >= 10 && digitsOnly.length <= 11 && /^(?:\+?7|8|9)/.test(seg.replace(/^(?:телефон|тел\.?|номер)\s*[:\-]?\s*/i, ''))) {
         result.clientPhone = formatRuPhone(digitsOnly);
+        prevWasAddress = false;
         continue;
       }
 
@@ -310,15 +357,38 @@
       var mClient = seg.match(/^(?:имя|клиент|заказчик|зовут)\s*[:\-]?\s*(.+)$/i);
       if (mClient) {
         result.clientName = capitalizeFirst(mClient[1]);
+        prevWasAddress = false;
         continue;
       }
 
-      // 3. Адрес
-      if (/^(?:адрес|объект)\b/i.test(seg) || /\b(?:улица|ул\.?|проспект|пр-т|переулок|пер\.?|бульвар|шоссе|проезд|микрорайон|мкр\.?|площадь|пл\.?|квартира|кв\.?)\b/i.test(seg)) {
+      // 3. Адрес (явный с адресным словом или неявный вида «Ленина 14»)
+      if (isAddressSegment(seg) || isLikelyImplicitAddress(seg, result, priceList)) {
         var addr = seg.replace(/^(?:адрес|объект)\s*[:\-]?\s*/i, '').trim();
-        result.address = result.address ? (result.address + ', ' + capitalizeFirst(addr)) : capitalizeFirst(addr);
+        var mAddrRubSum = addr.match(/(?:^|\s)(?:сумма|итого|цена|стоимость|вышло|взял|оплата|за)?\s*(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ль)?|р\.?)\s*$/i);
+        if (mAddrRubSum && addr.replace(mAddrRubSum[0], '').trim().length >= 3) {
+          standaloneSum = Math.round(parseFloat(mAddrRubSum[1].replace(',', '.')));
+          addr = addr.replace(mAddrRubSum[0], '').trim();
+        } else {
+          var mAddrTailNum = addr.match(/^(.+\s\d{1,3}(?:[\/\-]\d{1,3})?[а-яёa-z]?)\s+(\d{3,7})$/i);
+          if (mAddrTailNum) {
+            var beforeTail = mAddrTailNum[1];
+            var tailNum = parseInt(mAddrTailNum[2], 10);
+            var tailPrecededByAddrWord = /(?:дом|д\.?|кв\.?|квартира|корп\.?|корпус|стр\.?|строение|оф\.?|офис|подъезд|этаж)\s*$/i.test(beforeTail);
+            if (!tailPrecededByAddrWord && tailNum >= 500) {
+              standaloneSum = tailNum;
+              addr = beforeTail.trim();
+            }
+          }
+        }
+        addr = addr.replace(/^[,\s.\-:]+|[,\s.\-:]+$/g, '');
+        if (addr) {
+          result.address = result.address ? (result.address + ', ' + addr) : capitalizeFirst(addr);
+        }
+        prevWasAddress = true;
         continue;
       }
+
+      prevWasAddress = false;
 
       // 4. Отдельно продиктованная сумма («сумма 2800 рублей», «итого 3500»)
       var mStandSum = seg.match(/^(?:сумма|итого|всего|стоимость|цена|вышло|взял|оплата|чек)?\s*(?:на\s+)?(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ль)?|р\.?)?$/i);
@@ -328,7 +398,7 @@
       }
 
       // 5. Личный расход мастера (бензин, дорога, парковка, расходники)
-      if (/\b(?:бензин|дорога|проезд|парковка|расходник|личный расход|мой расход|расход мастера)\b/i.test(seg)) {
+      if (/(?:^|[^а-яёa-z0-9])(?:бензин|дорога|проезд|парковка|расходник|личный расход|мой расход|расход мастера)(?=$|[^а-яёa-z0-9])/i.test(seg)) {
         var mCost = seg.match(/(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ль)?|р\.?)?\s*$/i);
         var mCostAny = mCost || seg.match(/(\d+(?:[.,]\d+)?)/);
         if (mCostAny) {
