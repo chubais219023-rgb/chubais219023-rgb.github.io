@@ -654,9 +654,14 @@
         <textarea id="voice-text-input" class="input" rows="2" placeholder="Например: Алексей 89101234567 улица Ленина 14 кв 52 замена замка сумма 2800" maxlength="500"></textarea>
       </label>
 
-      <button type="button" class="btn btn-soft btn-block" id="voice-parse-btn">
-        Разобрать по позициям
-      </button>
+      <div class="modal-actions" style="margin-bottom: 10px;">
+        <button type="button" class="btn btn-soft" id="voice-parse-btn">
+          Разобрать по позициям
+        </button>
+        <button type="button" class="btn btn-soft" id="voice-clear-btn">
+          Очистить
+        </button>
+      </div>
 
       <div class="voice-fields-box" id="voice-fields-box">
         <div class="voice-fields-title">Заказ по позициям</div>
