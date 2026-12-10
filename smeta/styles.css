@@ -1,3 +1,7 @@
+[hidden] {
+  display: none !important;
+}
+
 :root {
   --bg-outer: #C4D0E0;
   --bg: #D8E2F0;
