@@ -2900,6 +2900,32 @@
       runMasterVoiceParse();
     });
 
+    var voiceInputTimer = null;
+    function handleVoiceTextBoxInput() {
+      if (voiceInputTimer) clearTimeout(voiceInputTimer);
+      voiceInputTimer = setTimeout(function () {
+        var txt = document.getElementById('voice-text-input').value.trim();
+        if (!isVoiceRecording) {
+          setVoiceUiRecording(false, 'all');
+        }
+        if (txt) {
+          runMasterVoiceParse(true);
+        } else {
+          voiceResult = null;
+          voiceParsedSnapshot = { workText: '', sumVal: '' };
+          document.getElementById('voice-field-name').value = '';
+          document.getElementById('voice-field-phone').value = '';
+          document.getElementById('voice-field-address').value = '';
+          document.getElementById('voice-field-work').value = '';
+          document.getElementById('voice-field-sum').value = '';
+          document.getElementById('voice-preview-box').hidden = true;
+        }
+      }, 120);
+    }
+
+    document.getElementById('voice-text-input').addEventListener('input', handleVoiceTextBoxInput);
+    document.getElementById('voice-text-input').addEventListener('change', handleVoiceTextBoxInput);
+
     document.getElementById('voice-parse-btn').addEventListener('click', function () {
       runMasterVoiceParse(false);
     });
