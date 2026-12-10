@@ -2493,6 +2493,26 @@
 
     // Голосовой ввод заказа и сметы (по позициям: имя, телефон, адрес, что сделал, сумма)
     var voiceParsedSnapshot = { workText: '', sumVal: '' };
+    var voiceSilenceTimer = null;
+    var voiceRestartTimer = null;
+    var voiceUserStopped = false;
+    var voiceAccumulatedText = '';
+    var voiceRestartCount = 0;
+    var VOICE_PAUSE_ALL_MS = 4500;
+    var VOICE_INITIAL_ALL_MS = 9000;
+    var VOICE_PAUSE_FIELD_MS = 3200;
+    var VOICE_INITIAL_FIELD_MS = 6500;
+
+    function clearVoiceTimers() {
+      if (voiceSilenceTimer) {
+        clearTimeout(voiceSilenceTimer);
+        voiceSilenceTimer = null;
+      }
+      if (voiceRestartTimer) {
+        clearTimeout(voiceRestartTimer);
+        voiceRestartTimer = null;
+      }
+    }
 
     function setVoiceUiRecording(recording, fieldKey) {
       isVoiceRecording = recording;
@@ -2511,6 +2531,8 @@
     }
 
     function stopVoiceRecording() {
+      voiceUserStopped = true;
+      clearVoiceTimers();
       if (voiceRecognition && isVoiceRecording) {
         try { voiceRecognition.stop(); } catch (e) {}
       }
@@ -2634,10 +2656,10 @@
       document.getElementById('voice-modal').hidden = false;
     }
 
-    function runMasterVoiceParse() {
+    function runMasterVoiceParse(silent) {
       var txt = document.getElementById('voice-text-input').value.trim();
       if (!txt) {
-        showToast('Сначала скажите или напишите текст заказа');
+        if (!silent) showToast('Сначала скажите или напишите текст заказа');
         return;
       }
 
@@ -2685,7 +2707,17 @@
       if (isVoiceRecording) {
         var wasSame = voiceActiveField === targetField;
         stopVoiceRecording();
-        if (wasSame) return;
+        if (wasSame) {
+          var stEl = document.getElementById('voice-status');
+          if (targetField === 'all' && document.getElementById('voice-text-input').value.trim()) {
+            runMasterVoiceParse(true);
+            stEl.textContent = 'Готово! Проверьте поля ниже и поправьте при необходимости:';
+          } else if (targetField !== 'all') {
+            stEl.textContent = 'Поле заполнено. Можете продиктовать следующее или сохранить заказ.';
+            syncVoiceTotalsAndButtons();
+          }
+          return;
+        }
       }
 
       var statusEl = document.getElementById('voice-status');
@@ -2699,11 +2731,11 @@
         sum: 'voice-field-sum'
       };
       var fieldHints = {
-        all: 'Слушаю... Назовите имя, телефон, адрес, что сделали и сумму.',
+        all: 'Слушаю... Можно делать паузы до 4–5 сек. Диктуйте: имя, телефон, адрес, услугу и сумму.',
         name: 'Слушаю имя клиента...',
-        phone: 'Слушаю номер телефона (можно по цифрам)...',
+        phone: 'Слушаю номер телефона (можно с паузами по цифрам)...',
         address: 'Слушаю адрес (улица, дом, квартира)...',
-        work: 'Слушаю, что сделали (можно сразу с ценой)...',
+        work: 'Слушаю услугу / что сделали (можно сразу с ценой)...',
         sum: 'Слушаю сумму заказа в рублях...'
       };
 
@@ -2716,60 +2748,138 @@
       }
 
       voiceActiveField = targetField;
-      try {
-        voiceRecognition = new SpeechRec();
-        voiceRecognition.lang = 'ru-RU';
-        voiceRecognition.interimResults = true;
-        voiceRecognition.continuous = false;
+      voiceUserStopped = false;
+      voiceAccumulatedText = '';
+      voiceRestartCount = 0;
+      clearVoiceTimers();
 
-        var finalTxt = '';
-        voiceRecognition.onstart = function () {
-          setVoiceUiRecording(true, targetField);
-          statusEl.textContent = fieldHints[targetField] || fieldHints.all;
-        };
-        voiceRecognition.onresult = function (ev) {
-          var interim = '';
-          for (var i = ev.resultIndex; i < ev.results.length; i++) {
-            var p = ev.results[i][0].transcript;
-            if (ev.results[i].isFinal) finalTxt += p + ' ';
-            else interim += p;
-          }
-          var full = (finalTxt + interim).trim();
-          if (!full) return;
-          if (targetField === 'all') {
-            document.getElementById('voice-text-input').value = full;
+      function finishVoiceSession(endedField, customMsg) {
+        voiceUserStopped = true;
+        clearVoiceTimers();
+        setVoiceUiRecording(false, 'all');
+        if (customMsg) {
+          statusEl.textContent = customMsg;
+          if (endedField === 'all' && document.getElementById('voice-text-input').value.trim()) {
+            runMasterVoiceParse(true);
           } else {
-            applySingleFieldSpeech(targetField, full);
-          }
-        };
-        voiceRecognition.onerror = function (ev) {
-          setVoiceUiRecording(false, 'all');
-          if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) {
-            statusEl.textContent = 'Нет доступа к микрофону. Разрешите микрофон в браузере или впишите данные в строки ниже.';
-          } else if (ev && ev.error === 'no-speech') {
-            statusEl.textContent = 'Речь не расслышана. Попробуйте ещё раз поближе к микрофону.';
-          } else {
-            statusEl.textContent = 'Не удалось записать голос. Попробуйте ещё раз или впишите вручную.';
-          }
-        };
-        voiceRecognition.onend = function () {
-          var endedField = voiceActiveField;
-          setVoiceUiRecording(false, 'all');
-          if (endedField === 'all') {
-            if (document.getElementById('voice-text-input').value.trim()) {
-              statusEl.textContent = 'Готово! Проверьте поля ниже и поправьте при необходимости:';
-              runMasterVoiceParse();
-            }
-          } else {
-            statusEl.textContent = 'Поле заполнено. Можете продиктовать следующее или сохранить заказ.';
             syncVoiceTotalsAndButtons();
           }
-        };
-        voiceRecognition.start();
-      } catch (err) {
-        setVoiceUiRecording(false, 'all');
-        statusEl.textContent = 'Не удалось включить микрофон. Заполните поля вручную или нажмите на пример ниже.';
+          return;
+        }
+        if (endedField === 'all') {
+          if (document.getElementById('voice-text-input').value.trim()) {
+            statusEl.textContent = 'Готово! Проверьте поля ниже и поправьте при необходимости:';
+            runMasterVoiceParse(true);
+          } else {
+            statusEl.textContent = 'Речь не расслышана. Нажмите на микрофон и продиктуйте заказ ещё раз.';
+          }
+        } else {
+          statusEl.textContent = 'Поле заполнено. Можете продиктовать следующее или сохранить заказ.';
+          syncVoiceTotalsAndButtons();
+        }
       }
+
+      function armSilenceTimer(delayMs) {
+        if (voiceSilenceTimer) clearTimeout(voiceSilenceTimer);
+        voiceSilenceTimer = setTimeout(function () {
+          if (voiceUserStopped || !isVoiceRecording) return;
+          voiceUserStopped = true;
+          clearVoiceTimers();
+          var rec = voiceRecognition;
+          finishVoiceSession(targetField);
+          if (rec) {
+            try { rec.stop(); } catch (e) {}
+          }
+        }, delayMs);
+      }
+
+      function launchRecognitionCycle() {
+        if (voiceUserStopped) return;
+        try {
+          var rec = new SpeechRec();
+          voiceRecognition = rec;
+          rec.lang = 'ru-RU';
+          rec.interimResults = true;
+          rec.continuous = true;
+
+          var cycleFinal = '';
+          var cycleInterim = '';
+          var cycleClosedByFatalError = false;
+
+          rec.onstart = function () {
+            if (voiceUserStopped) return;
+            setVoiceUiRecording(true, targetField);
+            statusEl.textContent = fieldHints[targetField] || fieldHints.all;
+            if (voiceRestartCount === 0 && !voiceSilenceTimer) {
+              armSilenceTimer(targetField === 'all' ? VOICE_INITIAL_ALL_MS : VOICE_INITIAL_FIELD_MS);
+            }
+          };
+
+          rec.onresult = function (ev) {
+            if (voiceUserStopped) return;
+            cycleFinal = '';
+            cycleInterim = '';
+            for (var i = 0; i < ev.results.length; i++) {
+              var segTxt = ev.results[i][0].transcript || '';
+              if (ev.results[i].isFinal) cycleFinal += segTxt + ' ';
+              else cycleInterim += segTxt;
+            }
+            var parts = [];
+            if (voiceAccumulatedText) parts.push(voiceAccumulatedText);
+            if (cycleFinal.trim()) parts.push(cycleFinal.trim());
+            if (cycleInterim.trim()) parts.push(cycleInterim.trim());
+            var full = parts.join(' ').replace(/\s+/g, ' ').trim();
+            if (!full) return;
+
+            armSilenceTimer(targetField === 'all' ? VOICE_PAUSE_ALL_MS : VOICE_PAUSE_FIELD_MS);
+            if (targetField === 'all') {
+              document.getElementById('voice-text-input').value = full;
+              runMasterVoiceParse(true);
+            } else {
+              applySingleFieldSpeech(targetField, full);
+            }
+          };
+
+          rec.onerror = function (ev) {
+            if (voiceUserStopped) return;
+            var errCode = ev && ev.error ? ev.error : '';
+            if (errCode === 'no-speech' || errCode === 'aborted') {
+              return;
+            }
+            cycleClosedByFatalError = true;
+            if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+              finishVoiceSession(targetField, 'Нет доступа к микрофону. Разрешите микрофон в браузере или впишите данные в строки ниже.');
+            } else if (errCode === 'audio-capture') {
+              finishVoiceSession(targetField, 'Микрофон не найден или занят другим приложением.');
+            } else {
+              finishVoiceSession(targetField, 'Не удалось записать голос. Попробуйте ещё раз или впишите вручную.');
+            }
+          };
+
+          rec.onend = function () {
+            if (cycleClosedByFatalError) return;
+            var chunk = (cycleFinal.trim() || cycleInterim.trim());
+            if (chunk) {
+              voiceAccumulatedText = voiceAccumulatedText ? (voiceAccumulatedText + ' ' + chunk) : chunk;
+            }
+            var modalHidden = document.getElementById('voice-modal').hidden;
+            if (!voiceUserStopped && isVoiceRecording && !modalHidden && voiceRestartCount < 8) {
+              voiceRestartCount += 1;
+              voiceRestartTimer = setTimeout(launchRecognitionCycle, 120);
+              return;
+            }
+            if (!voiceUserStopped) {
+              finishVoiceSession(targetField);
+            }
+          };
+
+          rec.start();
+        } catch (err) {
+          finishVoiceSession(targetField, 'Не удалось включить микрофон. Заполните поля вручную или нажмите на пример ниже.');
+        }
+      }
+
+      launchRecognitionCycle();
     }
 
     document.getElementById('btn-voice-order').addEventListener('click', function () {
