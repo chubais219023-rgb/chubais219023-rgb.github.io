@@ -1,12 +1,12 @@
-var CACHE_NAME = 'smeta-mastera-v20';
+var CACHE_NAME = 'smeta-mastera-v21';
 var ASSETS = [
   './',
   './index.html',
   './privacy.html',
   './styles.css',
   './presets.js',
-  './voice.js',
-  './app.js',
+  './voice.js?v=21',
+  './app.js?v=21',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',
@@ -43,7 +43,7 @@ self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
   if (event.request.url.indexOf(self.location.origin) !== 0) return;
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then(function (response) {
         if (response && response.ok) {
           var copy = response.clone();
