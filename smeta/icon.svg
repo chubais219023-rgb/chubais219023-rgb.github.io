@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="sm-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3c6ea5"/>
+      <stop offset="100%" stop-color="#264c78"/>
+    </linearGradient>
+    <linearGradient id="sm-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e09648"/>
+      <stop offset="100%" stop-color="#c47426"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="112" ry="112" fill="url(#sm-bg)"/>
+  <!-- Бланк сметы -->
+  <rect x="116" y="88" width="248" height="332" rx="28" ry="28" fill="#ffffff"/>
+  <rect x="150" y="132" width="144" height="22" rx="11" fill="#2d5a8e"/>
+  <rect x="150" y="182" width="180" height="16" rx="8" fill="#cbd5e1"/>
+  <rect x="150" y="218" width="150" height="16" rx="8" fill="#cbd5e1"/>
+  <rect x="150" y="254" width="170" height="16" rx="8" fill="#cbd5e1"/>
+  <rect x="150" y="290" width="120" height="16" rx="8" fill="#cbd5e1"/>
+  <rect x="150" y="346" width="110" height="24" rx="12" fill="#1f8a5b"/>
+  <!-- Янтарный кружок с галочкой -->
+  <circle cx="368" cy="364" r="72" fill="url(#sm-gold)" stroke="#ffffff" stroke-width="10"/>
+  <path d="M334 364 L358 388 L404 338" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

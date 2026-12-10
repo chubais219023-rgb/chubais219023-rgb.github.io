@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b6ca8" id="meta-theme-color">
+  <title>Политика конфиденциальности — Дневник давления и таблетки</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell" style="padding-bottom: 32px;">
+    <header class="top-bar">
+      <div class="top-bar-main">
+        <h1 class="top-title">Политика конфиденциальности</h1>
+        <p class="top-subtitle">Приложение «Дневник давления и таблетки»</p>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div>
+        <a class="btn btn-soft" href="index.html">← Вернуться в приложение</a>
+      </div>
+
+      <article class="card">
+        <h2 class="card-title">1. Какие данные вы вводите</h2>
+        <p class="small-text">Для ведения личного дневника приложение сохраняет только те сведения, которые вы сами вносите: показатели верхнего и нижнего давления, пульс, дату и время измерения, самочувствие, ваши заметки, список лекарств, отметки об их приёме, остаток таблеток в упаковке, а также имя для листа врача (по желанию) и настройки оформления (крупный шрифт, тёмная тема).</p>
+      </article>
+
+      <article class="card">
+        <h2 class="card-title">2. Где хранятся данные и передаются ли они третьим лицам</h2>
+        <p class="small-text">Все введённые вами сведения хранятся <strong>исключительно в памяти вашего устройства</strong> (в локальном хранилище браузера или приложения).</p>
+        <p class="small-text">Приложение не требует регистрации и учётных записей, не отправляет ваши данные на сторонние серверы, не содержит рекламы и не собирает статистику о вас.</p>
+        <p class="small-text">Передача текста сводки происходит только тогда, когда вы сами нажимаете кнопку «Отправить сводку близким» или сохраняете резервную копию в файл — и только тем способом, который выбрали вы сами.</p>
+      </article>
+
+      <article class="card">
+        <h2 class="card-title">3. Как управлять своими данными</h2>
+        <p class="small-text">Вы можете в любой момент изменить или удалить отдельные записи, сохранить резервную копию в файл и перенести её на другое устройство в разделе «Настройки», либо полностью удалить все записи кнопкой «Очистить все данные» или очистив данные приложения на устройстве.</p>
+      </article>
+
+      <article class="card">
+        <h2 class="card-title">4. Важное предупреждение о здоровье</h2>
+        <p class="small-text">Приложение «Дневник давления и таблетки» создано исключительно для удобного личного учёта и подготовки наглядной таблицы для врача. Оно не является медицинским прибором, не ставит диагноз и не назначает лечение. При резком ухудшении самочувствия или очень высоком давлении незамедлительно обращайтесь к врачу или вызывайте скорую помощь.</p>
+        <p class="muted small-text" style="margin-top: 10px;">Дата последнего обновления: 07.12.2026</p>
+      </article>
+
+      <div>
+        <a class="btn btn-soft" href="index.html">← Вернуться в приложение</a>
+      </div>
+    </main>
+  </div>
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('davlenie_diary_v1');
+        if (!raw) return;
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.settings) {
+          if (parsed.settings.largeFont) {
+            document.documentElement.classList.add('large-font');
+            document.body.classList.add('large-font');
+          }
+          if (parsed.settings.darkTheme) {
+            document.body.classList.add('dark-theme');
+            var meta = document.getElementById('meta-theme-color');
+            if (meta) meta.setAttribute('content', '#182230');
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>

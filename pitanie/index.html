@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070B14" id="meta-theme-color">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="План питания">
+  <title>План питания — дневник похудения</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="bg-monogram" class="bg-monogram no-print" aria-hidden="true">
+    <svg id="bg-monogram-emblem" class="bg-monogram-emblem" viewBox="0 0 320 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="160" cy="160" r="142" fill="currentColor" fill-opacity="0.07" />
+      <circle cx="160" cy="160" r="148" stroke="currentColor" stroke-width="3.2" />
+      <circle cx="160" cy="160" r="136" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.8" />
+      <circle cx="160" cy="160" r="126" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4 7" stroke-opacity="0.7" />
+      <polygon points="160,4 167,12 160,20 153,12" fill="currentColor" />
+      <polygon points="160,300 167,308 160,316 153,308" fill="currentColor" />
+      <polygon points="4,160 12,153 20,160 12,167" fill="currentColor" />
+      <polygon points="300,160 308,153 316,160 308,167" fill="currentColor" />
+      <line x1="68" y1="88" x2="252" y2="88" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.45" />
+      <line x1="68" y1="232" x2="252" y2="232" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.45" />
+      <polygon points="160,83 165,88 160,93 155,88" fill="currentColor" fill-opacity="0.9" />
+      <polygon points="160,227 165,232 160,237 155,232" fill="currentColor" fill-opacity="0.9" />
+      <text id="bg-monogram-text" x="157" y="198" text-anchor="middle" font-size="116" class="bg-monogram-text">ПП</text>
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <header class="top-bar no-print">
+      <div class="top-brand">
+        <div class="top-logo-badge" aria-hidden="true">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21c4.5-3.5 7-7.5 7-12.5C14 8.5 10.5 11 12 21zM12 21c-4.5-3.5-7-7.5-7-12.5 5 0 8.5 2.5 7 12.5z" />
+          </svg>
+        </div>
+        <div class="top-bar-main">
+          <h1 class="top-title" id="header-title">Меню на день</h1>
+          <p class="top-subtitle" id="header-subtitle">Сегодня · Цель 1900 ккал</p>
+        </div>
+      </div>
+      <div class="top-controls">
+        <div class="top-pill" id="header-pill">106 кг</div>
+        <button type="button" id="btn-font-quick" class="top-icon-btn" title="Крупный шрифт" aria-label="Крупный шрифт">Аа</button>
+        <button type="button" id="btn-theme-quick" class="top-icon-btn top-icon-square" title="Сменить тему" aria-label="Сменить тему"></button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ВКЛАДКА 1: МЕНЮ -->
+      <section class="tab-view active" id="tab-menu" aria-label="Меню">
+        <button type="button" class="card program-banner" id="program-banner-btn">
+          <div class="program-banner-info">
+            <span class="muted small-text">Программа питания</span>
+            <strong id="current-program-name">Базовая (~1900 ккал)</strong>
+          </div>
+          <span class="program-banner-action">Выбрать ▾</span>
+        </button>
+
+        <div class="day-strip" id="day-strip" role="tablist" aria-label="Дни недели"></div>
+
+        <div class="card summary-card">
+          <div class="summary-top">
+            <div class="ring-wrap">
+              <svg class="kcal-ring" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="ring-bg" cx="60" cy="60" r="50"></circle>
+                <circle class="ring-fg" id="kcal-ring-fg" cx="60" cy="60" r="50"></circle>
+              </svg>
+              <div class="ring-center">
+                <span class="ring-value" id="eaten-kcal">0</span>
+                <span class="ring-label">из <b id="goal-kcal">1900</b></span>
+              </div>
+            </div>
+
+            <div class="summary-info">
+              <div class="summary-row">
+                <span class="muted">Выбран день:</span>
+                <strong id="selected-day-name">Понедельник</strong>
+              </div>
+              <div class="summary-row">
+                <span class="muted" id="remaining-label">Осталось на день:</span>
+                <strong id="remaining-kcal">1900 ккал</strong>
+              </div>
+              <div class="summary-row">
+                <span class="muted">Всего в меню дня:</span>
+                <span id="planned-day-kcal">1890 ккал</span>
+              </div>
+              <p class="portion-hint" id="portion-hint" hidden></p>
+            </div>
+          </div>
+
+          <div class="macro-grid">
+            <div class="macro-item">
+              <div class="macro-head">
+                <span>Белки</span>
+                <span id="macro-protein-text">0 / 135 г</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill protein" id="macro-protein-bar"></div>
+              </div>
+            </div>
+            <div class="macro-item">
+              <div class="macro-head">
+                <span>Жиры</span>
+                <span id="macro-fat-text">0 / 60 г</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill fat" id="macro-fat-bar"></div>
+              </div>
+            </div>
+            <div class="macro-item">
+              <div class="macro-head">
+                <span>Углеводы</span>
+                <span id="macro-carbs-text">0 / 190 г</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill carbs" id="macro-carbs-bar"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="quick-food-actions">
+            <button type="button" class="btn btn-soft" id="quick-add-food-btn">
+              + Добавить продукт
+            </button>
+            <button type="button" class="btn btn-primary" id="quick-voice-food-btn">
+              🎤 Сказать голосом
+            </button>
+          </div>
+        </div>
+
+        <div class="date-notice card compact-card" id="non-today-notice" hidden>
+          <span>Вы смотрите меню другого дня недели. Отметки съеденного сохраняются отдельно для сегодняшней даты.</span>
+          <button type="button" class="link-btn" id="jump-today-btn">Вернуться к сегодня</button>
+        </div>
+
+        <div class="meals-list" id="meals-list"></div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Дополнительно съедено сегодня</h2>
+            <button type="button" class="btn btn-soft btn-sm" id="open-extra-modal-btn">+ Добавить продукт</button>
+          </div>
+          <p class="muted small-text" id="extra-empty-text">Пока ничего лишнего не добавлено. Если перекусили вне плана, запишите сюда — калории сразу учтутся.</p>
+          <ul class="extra-list" id="extra-list"></ul>
+        </div>
+
+        <details class="card tips-card">
+          <summary class="tips-summary">Памятка: чем заменить продукты и как не срываться</summary>
+          <div class="tips-body" id="tips-body"></div>
+        </details>
+
+        <div class="card">
+          <button type="button" class="btn btn-soft btn-full" data-share-app>Поделиться приложением с другом</button>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 2: ПОКУПКИ -->
+      <section class="tab-view" id="tab-shopping" aria-label="Покупки" hidden>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Список покупок на неделю</h2>
+              <p class="muted small-text" id="shopping-program-name">Для программы: Базовая</p>
+              <p class="muted small-text" id="shopping-counter">Куплено 0 из 29</p>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="reset-shopping-btn">Сбросить</button>
+          </div>
+
+          <form class="inline-form" id="add-shopping-form">
+            <input type="text" id="custom-shopping-input" class="input" placeholder="Добавить свой продукт, например: зелёный чай" maxlength="80">
+            <button type="submit" class="btn btn-primary">Добавить</button>
+          </form>
+        </div>
+
+        <div id="shopping-groups"></div>
+      </section>
+
+      <!-- ВКЛАДКА 3: ВОДА -->
+      <section class="tab-view" id="tab-water" aria-label="Вода" hidden>
+        <div class="card water-card">
+          <div class="water-visual">
+            <div class="glass-box" aria-hidden="true">
+              <svg class="glass-svg" viewBox="0 0 120 150">
+                <defs>
+                  <clipPath id="glass-clip">
+                    <path d="M22,18 L98,18 L88,136 C87.5,141 83,144 78,144 L42,144 C37,144 32.5,141 32,136 Z"></path>
+                  </clipPath>
+                </defs>
+                <g clip-path="url(#glass-clip)">
+                  <rect class="glass-water-fill" id="glass-water-rect" x="15" y="150" width="90" height="150"></rect>
+                </g>
+                <path class="glass-outline" d="M22,18 L98,18 L88,136 C87.5,141 83,144 78,144 L42,144 C37,144 32.5,141 32,136 Z"></path>
+              </svg>
+            </div>
+
+            <div class="water-stats">
+              <div class="water-big"><span id="water-current">0</span> мл</div>
+              <div class="muted">Цель на день: <strong id="water-goal-label">2250</strong> мл</div>
+              <div class="water-remain" id="water-remain-text">Осталось 9 стаканов по 250 мл</div>
+            </div>
+          </div>
+
+          <div class="water-actions">
+            <button type="button" class="btn btn-primary water-btn" data-water-delta="250">+ 250 мл (стакан)</button>
+            <button type="button" class="btn btn-soft water-btn" data-water-delta="200">+ 200 мл</button>
+            <button type="button" class="btn btn-soft water-btn" data-water-delta="500">+ 500 мл (бутылка)</button>
+            <button type="button" class="btn btn-outline water-btn" data-water-delta="-250">− 250 мл</button>
+          </div>
+
+          <div class="water-goal-row">
+            <span class="muted small-text">Дневная цель:</span>
+            <div class="chip-row" id="water-goal-chips">
+              <button type="button" class="chip" data-water-goal="2000">2000 мл</button>
+              <button type="button" class="chip" data-water-goal="2250">2250 мл</button>
+              <button type="button" class="chip" data-water-goal="2500">2500 мл</button>
+              <button type="button" class="chip" data-water-goal="3000">3000 мл</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Вода за последние 7 дней</h2>
+          <div class="water-week-bars" id="water-week-bars"></div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 4: ВЕС -->
+      <section class="tab-view" id="tab-weight" aria-label="Вес и замеры" hidden>
+        <div class="metrics-grid">
+          <div class="card metric-card">
+            <span class="muted small-text">Текущий вес</span>
+            <strong class="metric-val" id="stat-current-weight">106 кг</strong>
+          </div>
+          <div class="card metric-card">
+            <span class="muted small-text">Изменение</span>
+            <strong class="metric-val" id="stat-diff-weight">0 кг</strong>
+          </div>
+          <div class="card metric-card">
+            <span class="muted small-text">До цели</span>
+            <strong class="metric-val" id="stat-to-goal">21 кг</strong>
+          </div>
+          <div class="card metric-card">
+            <span class="muted small-text">Талия</span>
+            <strong class="metric-val" id="stat-waist">—</strong>
+          </div>
+        </div>
+
+        <div class="card forecast-card" id="goal-forecast-card">
+          <h2>Прогноз достижения цели</h2>
+          <p class="small-text" id="goal-forecast-text"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>График изменений</h2>
+            <div class="segmented" id="chart-mode-toggle">
+              <button type="button" class="seg-btn active" data-chart-mode="weight">Вес, кг</button>
+              <button type="button" class="seg-btn" data-chart-mode="waist">Талия, см</button>
+            </div>
+          </div>
+          <div class="chart-wrap" id="weight-chart-wrap"></div>
+        </div>
+
+        <div class="card">
+          <h2>Добавить замер</h2>
+          <form class="stack-form" id="weight-form">
+            <div class="form-row-2">
+              <label class="field">
+                <span>Дата</span>
+                <input type="date" id="weight-date-input" class="input" required>
+              </label>
+              <label class="field">
+                <span>Вес, кг</span>
+                <input type="number" id="weight-value-input" class="input" step="0.1" min="40" max="250" placeholder="105.2" required>
+              </label>
+            </div>
+            <label class="field">
+              <span>Обхват талии, см (необязательно)</span>
+              <input type="number" id="waist-value-input" class="input" step="0.5" min="50" max="200" placeholder="Например: 108">
+            </label>
+            <details class="extra-measures">
+              <summary>Дополнительные замеры (грудь, бёдра)</summary>
+              <div class="form-row-2" style="margin-top: 10px;">
+                <label class="field">
+                  <span>Грудь, см</span>
+                  <input type="number" id="chest-value-input" class="input" step="0.5" min="60" max="200" placeholder="Необязательно">
+                </label>
+                <label class="field">
+                  <span>Бёдра, см</span>
+                  <input type="number" id="hips-value-input" class="input" step="0.5" min="60" max="200" placeholder="Необязательно">
+                </label>
+              </div>
+            </details>
+            <label class="check-line">
+              <input type="checkbox" id="sync-weight-checkbox" checked>
+              <span>Обновить мой вес в настройках и пересчитать норму калорий</span>
+            </label>
+            <button type="submit" class="btn btn-primary btn-full">Сохранить замер</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>История замеров</h2>
+          <p class="muted small-text">Взвешиваться лучше 1 раз в неделю утром натощак.</p>
+          <ul class="history-list" id="weight-history-list"></ul>
+        </div>
+
+        <div class="card">
+          <h2>Отчёт за 30 дней</h2>
+          <div class="report-stats-grid" id="month-report-stats"></div>
+          <p class="muted small-text" style="margin-top: 12px;">Последние 14 дней по калориям:</p>
+          <div class="streak-grid" id="streak-grid"></div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 5: НАСТРОЙКИ -->
+      <section class="tab-view" id="tab-settings" aria-label="Настройки" hidden>
+        <div class="card">
+          <h2>Мои параметры и расчёт нормы</h2>
+          <form class="stack-form" id="profile-form">
+            <div class="form-row-2">
+              <label class="field">
+                <span>Пол</span>
+                <select id="set-gender" class="input">
+                  <option value="male">Мужчина</option>
+                  <option value="female">Женщина</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Возраст, лет</span>
+                <input type="number" id="set-age" class="input" min="18" max="90" required>
+              </label>
+            </div>
+
+            <div class="form-row-3">
+              <label class="field">
+                <span>Рост, см</span>
+                <input type="number" id="set-height" class="input" min="130" max="230" required>
+              </label>
+              <label class="field">
+                <span>Вес, кг</span>
+                <input type="number" id="set-weight" class="input" step="0.1" min="40" max="250" required>
+              </label>
+              <label class="field">
+                <span>Цель, кг</span>
+                <input type="number" id="set-target-weight" class="input" step="0.5" min="40" max="200" required>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Подвижность в течение дня</span>
+              <select id="set-activity" class="input">
+                <option value="1.2">Сидячая работа, мало ходьбы</option>
+                <option value="1.35">Сидячая работа + прогулки 30–40 мин в день</option>
+                <option value="1.5">Много хожу или 2–3 тренировки в неделю</option>
+                <option value="1.65">Физический труд или частые тренировки</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Темп снижения веса</span>
+              <select id="set-deficit" class="input">
+                <option value="300">Мягкий (минус ~0,3 кг в неделю)</option>
+                <option value="450">Удобный без голода (минус ~0,5 кг в неделю)</option>
+                <option value="600">Заметный (минус ~0,6–0,8 кг в неделю)</option>
+              </select>
+            </label>
+
+            <div class="calc-preview" id="calc-preview"></div>
+
+            <label class="check-line">
+              <input type="checkbox" id="set-scale-portions">
+              <span>Подстраивать калории блюд меню под мою новую норму</span>
+            </label>
+
+            <button type="submit" class="btn btn-primary btn-full">Сохранить параметры</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="monogram-head-row">
+            <div>
+              <h2 style="margin:0;">Фоновая монограмма</h2>
+              <span class="muted small-text" id="monogram-preview-label">Инициалы «ПП» на заднем плане</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-monogram">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="monogram-setting-block">
+            <span class="monogram-setting-label">Имя или инициалы для знака</span>
+            <input type="text" id="monogram-text-input" class="input" maxlength="40" placeholder="Имя или инициалы (например: ПП)">
+          </div>
+          <div class="monogram-setting-block">
+            <span class="monogram-setting-label">Цвет рамки и инициалов</span>
+            <div class="monogram-swatches" id="monogram-theme-swatches">
+              <button type="button" class="monogram-swatch active" data-monogram-theme="gold" title="Золото" aria-label="Золото"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="copper" title="Медь" aria-label="Медь"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="teal" title="Бирюза" aria-label="Бирюза"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="violet" title="Аметист" aria-label="Аметист"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="ruby" title="Рубин" aria-label="Рубин"></button>
+            </div>
+          </div>
+          <div class="monogram-setting-block">
+            <span class="monogram-setting-label">Яркость</span>
+            <div class="monogram-intensity-grid" id="monogram-intensity-row">
+              <button type="button" class="monogram-int-btn" data-monogram-intensity="subtle">Мягко</button>
+              <button type="button" class="monogram-int-btn active" data-monogram-intensity="medium">Чётко</button>
+              <button type="button" class="monogram-int-btn" data-monogram-intensity="bold">Ярко</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Внешний вид и сохранность данных</h2>
+          <label class="switch-row">
+            <span>Крупный шрифт (увеличивает текст и цифры)</span>
+            <input type="checkbox" id="large-font-toggle">
+          </label>
+          <label class="switch-row">
+            <span>Тёмная тема (удобно вечером)</span>
+            <input type="checkbox" id="dark-theme-toggle">
+          </label>
+
+          <div class="backup-actions">
+            <button type="button" class="btn btn-soft" id="export-data-btn">Скачать копию данных</button>
+            <label class="btn btn-outline file-btn">
+              Загрузить копию
+              <input type="file" id="import-data-input" accept="application/json,.json" hidden>
+            </label>
+          </div>
+          <p class="muted small-text" id="backup-status"></p>
+        </div>
+
+        <div class="card">
+          <h2>Мои сохранённые блюда</h2>
+          <p class="muted small-text">Создавайте свои домашние блюда и ставьте их на замену в любой день недели.</p>
+          <div style="margin-top: 10px;">
+            <button type="button" class="btn btn-soft btn-full" id="open-custom-meals-btn">Открыть мои блюда</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Поделиться с близкими</h2>
+          <p class="muted small-text">Отправьте ссылку — у каждого человека его вес, вода и отметки хранятся отдельно на его телефоне.</p>
+          <div style="margin-top: 10px;">
+            <button type="button" class="btn btn-primary btn-full" data-share-app>Поделиться ссылкой</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Как поставить значок на экран телефона</h2>
+          <ol class="install-steps">
+            <li>Откройте этот адрес в браузере телефона (на Андроиде — Хром, на Айфоне — Сафари).</li>
+            <li>Нажмите на меню браузера (три точки справа вверху или кнопка «Поделиться» внизу на Айфоне).</li>
+            <li>Выберите пункт <strong>«Добавить на главный экран»</strong> или <strong>«Установить приложение»</strong>.</li>
+            <li>После первого открытия приложение запомнит все данные и будет открываться даже без интернета.</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <a class="link-btn" href="privacy.html">Политика конфиденциальности</a>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Разделы приложения">
+      <button type="button" class="nav-btn active" data-tab="menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>Меню</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="shopping">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h15l-1.5 9h-12zM6 7L5 4H2M9 20a1 1 0 100-2 1 1 0 000 2zm9 0a1 1 0 100-2 1 1 0 000 2z"/></svg>
+        <span>Покупки</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="water">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 7.2 6 11.5A6 6 0 116 14.5C6 10.2 12 3 12 3z"/></svg>
+        <span>Вода</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="weight">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M4 20h16"/></svg>
+        <span>Вес</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 01-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.2a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 01-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.2a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 012.8-2.8l.1.1a1.7 1.7 0 001.8.3h.1a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.2a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 012.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8v.1a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.2a1.7 1.7 0 00-1.5 1z"/></svg>
+        <span>Настройки</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ЗАМЕНА БЛЮДА -->
+  <div class="sheet-backdrop" id="swap-modal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="swap-modal-title">
+      <div class="sheet-head">
+        <h3 id="swap-modal-title">Чем заменить приём пищи</h3>
+        <button type="button" class="icon-close" data-close-modal="swap-modal" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="sheet-body" id="swap-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ДОПОЛНИТЕЛЬНАЯ ЕДА -->
+  <div class="sheet-backdrop" id="extra-modal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="extra-modal-title">
+      <div class="sheet-head">
+        <h3 id="extra-modal-title">Добавить продукт или перекус</h3>
+        <button type="button" class="icon-close" data-close-modal="extra-modal" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="quick-extras" id="quick-extras">
+          <button type="button" class="chip" data-extra-name="Кофе с молоком без сахара" data-extra-grams="200">Кофе с молоком</button>
+          <button type="button" class="chip" data-extra-name="Яблоко" data-extra-grams="160">Яблоко (1 шт.)</button>
+          <button type="button" class="chip" data-extra-name="Банан" data-extra-grams="120">Банан (1 шт.)</button>
+          <button type="button" class="chip" data-extra-name="Грецкий орех" data-extra-grams="20">Орехи (20 г)</button>
+        </div>
+        <form class="stack-form" id="extra-food-form">
+          <div class="field food-search-wrap">
+            <span>Продукт или блюдо (начните вводить название)</span>
+            <input type="text" id="extra-name-input" class="input" placeholder="Например: яблоко, борщ, гречка, печенье..." maxlength="80" autocomplete="off" required>
+            <div class="food-suggestions" id="food-suggestions" hidden></div>
+          </div>
+
+          <div class="field">
+            <span>Сколько съели (грамм)</span>
+            <input type="number" id="extra-grams-input" class="input" min="1" max="3000" value="100">
+            <div class="chip-row gram-chips-wrap" id="extra-gram-chips"></div>
+          </div>
+
+          <div class="calc-preview extra-calc-banner" id="extra-calc-banner">
+            Выберите продукт из подсказок или введите калории вручную — итог покажем сразу.
+          </div>
+
+          <div class="form-row-2">
+            <label class="field">
+              <span>Калории, ккал</span>
+              <input type="number" id="extra-kcal-input" class="input" min="1" max="5000" required>
+            </label>
+            <label class="field">
+              <span>Белки, г</span>
+              <input type="number" id="extra-protein-input" class="input" min="0" max="300" step="0.1" placeholder="0">
+            </label>
+          </div>
+          <div class="form-row-2">
+            <label class="field">
+              <span>Жиры, г</span>
+              <input type="number" id="extra-fat-input" class="input" min="0" max="300" step="0.1" placeholder="0">
+            </label>
+            <label class="field">
+              <span>Углеводы, г</span>
+              <input type="number" id="extra-carbs-input" class="input" min="0" max="500" step="0.1" placeholder="0">
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Добавить в сегодняшний день</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ВЫБОР ПРОГРАММЫ ПИТАНИЯ -->
+  <div class="sheet-backdrop" id="program-modal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="program-modal-title">
+      <div class="sheet-head">
+        <h3 id="program-modal-title">Программа питания</h3>
+        <button type="button" class="icon-close" data-close-modal="program-modal" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="sheet-body" id="program-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ПОШАГОВЫЙ РЕЦЕПТ -->
+  <div class="sheet-backdrop" id="recipe-modal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="recipe-modal-title">
+      <div class="sheet-head">
+        <h3 id="recipe-modal-title">Рецепт блюда</h3>
+        <button type="button" class="icon-close" data-close-modal="recipe-modal" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="sheet-body" id="recipe-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: МОИ БЛЮДА -->
+  <div class="sheet-backdrop" id="custom-meal-modal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="custom-meal-modal-title">
+      <div class="sheet-head">
+        <h3 id="custom-meal-modal-title">Мои блюда</h3>
+        <button type="button" class="icon-close" data-close-modal="custom-meal-modal" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="sheet-body">
+        <form class="stack-form" id="custom-meal-form">
+          <div class="form-row-2">
+            <label class="field">
+              <span>Приём пищи</span>
+              <select id="cm-slot" class="input">
+                <option value="breakfast">Завтрак</option>
+                <option value="lunch">Обед</option>
+                <option value="snack">Перекус</option>
+                <option value="dinner">Ужин</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Калории, ккал</span>
+              <input type="number" id="cm-kcal" class="input" min="20" max="2000" placeholder="450" required>
+            </label>
+          </div>
+          <label class="field">
+            <span>Название блюда</span>
+            <input type="text" id="cm-title" class="input" placeholder="Например: Творог с бананом и мёдом" maxlength="90" required>
+          </label>
+
+          <div class="cm-builder">
+            <span class="cm-builder-title">Посчитать калории по продуктам (необязательно)</span>
+            <div class="food-search-wrap">
+              <input type="text" id="cm-ing-search" class="input" placeholder="Начните писать: творог, курица, гречка..." maxlength="80" autocomplete="off">
+              <div class="food-suggestions" id="cm-ing-suggestions" hidden></div>
+            </div>
+            <div class="cm-ing-row">
+              <input type="number" id="cm-ing-grams" class="input" min="1" max="3000" value="100" placeholder="Вес, г">
+              <button type="button" class="btn btn-soft" id="cm-ing-add-btn">+ В состав</button>
+            </div>
+            <div class="small-text muted" id="cm-ing-preview" hidden></div>
+            <ul class="cm-ing-list" id="cm-ing-list"></ul>
+          </div>
+
+          <label class="field">
+            <span>Состав и граммовки</span>
+            <textarea id="cm-details" class="input" rows="2" placeholder="Творог 5% 180 г, банан 100 г, мёд 10 г" maxlength="250" required></textarea>
+          </label>
+          <div class="form-row-3">
+            <label class="field">
+              <span>Белки, г</span>
+              <input type="number" id="cm-protein" class="input" min="0" max="200" placeholder="30">
+            </label>
+            <label class="field">
+              <span>Жиры, г</span>
+              <input type="number" id="cm-fat" class="input" min="0" max="200" placeholder="10">
+            </label>
+            <label class="field">
+              <span>Углеводы, г</span>
+              <input type="number" id="cm-carbs" class="input" min="0" max="300" placeholder="35">
+            </label>
+          </div>
+          <label class="field">
+            <span>Как готовить (каждый шаг с новой строки, необязательно)</span>
+            <textarea id="cm-steps" class="input" rows="3" placeholder="1. Смешать ингредиенты&#10;2. Подать к столу"></textarea>
+          </label>
+          <button type="submit" class="btn btn-primary btn-full">Сохранить блюдо</button>
+        </form>
+
+        <div style="margin-top: 16px;">
+          <h4 style="margin: 0 0 8px; font-size: 0.96rem;">Сохранённые блюда</h4>
+          <p class="muted small-text" id="custom-meals-empty">Пока нет своих блюд.</p>
+          <ul class="history-list" id="custom-meals-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЭКРАН ЗНАКОМСТВА ПРИ ПЕРВОМ ЗАПУСКЕ -->
+  <div class="onboarding-overlay" id="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" hidden>
+    <div class="onboarding-card">
+      <div class="onboarding-head">
+        <img src="icon.svg" class="onboarding-logo" width="56" height="56" alt="">
+        <h2 id="onboarding-title">Добро пожаловать в «План питания»</h2>
+        <p class="muted small-text">Введите свои параметры — приложение рассчитает дневную норму и подстроит меню под вас. Все данные хранятся только на вашем телефоне.</p>
+      </div>
+
+      <form class="stack-form" id="onboarding-form">
+        <div class="form-row-2">
+          <label class="field">
+            <span>Пол</span>
+            <select id="ob-gender" class="input">
+              <option value="male">Мужчина</option>
+              <option value="female">Женщина</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Возраст, лет</span>
+            <input type="number" id="ob-age" class="input" placeholder="Например: 35" min="18" max="90" required>
+          </label>
+        </div>
+
+        <div class="form-row-3">
+          <label class="field">
+            <span>Рост, см</span>
+            <input type="number" id="ob-height" class="input" placeholder="172" min="130" max="230" required>
+          </label>
+          <label class="field">
+            <span>Вес, кг</span>
+            <input type="number" id="ob-weight" class="input" placeholder="85" step="0.1" min="40" max="250" required>
+          </label>
+          <label class="field">
+            <span>Цель, кг</span>
+            <input type="number" id="ob-target-weight" class="input" placeholder="72" step="0.5" min="40" max="200" required>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Подвижность в течение дня</span>
+          <select id="ob-activity" class="input">
+            <option value="1.2">Сидячая работа, мало ходьбы</option>
+            <option value="1.35">Сидячая работа + прогулки 30–40 мин в день</option>
+            <option value="1.5">Много хожу или 2–3 тренировки в неделю</option>
+            <option value="1.65">Физический труд или частые тренировки</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Темп снижения веса</span>
+          <select id="ob-deficit" class="input">
+            <option value="300">Мягкий (минус ~0,3 кг в неделю)</option>
+            <option value="450" selected>Удобный без голода (минус ~0,5 кг в неделю)</option>
+            <option value="600">Заметный (минус ~0,6–0,8 кг в неделю)</option>
+          </select>
+        </label>
+
+        <div class="calc-preview" id="ob-preview">Заполните поля выше, чтобы увидеть расчёт дневной нормы.</div>
+
+        <button type="submit" class="btn btn-primary btn-full">Начать</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ГОЛОСОВОЙ ПОДСЧЁТ КАЛОРИЙ И БЖУ -->
+  <div class="sheet-backdrop" id="voice-modal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="voice-modal-title">
+      <div class="sheet-head">
+        <h3 id="voice-modal-title">Голосовой подсчёт БЖУ</h3>
+        <button type="button" class="icon-close" data-close-modal="voice-modal" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="sheet-body">
+        <button type="button" class="btn btn-primary btn-full voice-mic-btn" id="voice-mic-btn">
+          🎤 Нажмите и скажите, что съели
+        </button>
+        <p class="muted small-text voice-status" id="voice-status">
+          Например: «Гречка 150 грамм, куриная грудка 120 грамм и огурец»
+        </p>
+
+        <div class="quick-extras" id="voice-examples">
+          <button type="button" class="chip" data-voice-sample="Гречка 150 г, куриная грудка 120 г и огурец">Гречка + курица + огурец</button>
+          <button type="button" class="chip" data-voice-sample="2 варёных яйца, кусок ржаного хлеба и кофе с молоком">2 яйца + хлеб + кофе</button>
+          <button type="button" class="chip" data-voice-sample="Тарелка борща, ложка сметаны и яблоко">Борщ + сметана + яблоко</button>
+        </div>
+
+        <label class="field">
+          <span>Текст сообщения (можно поправить или надиктовать с клавиатуры)</span>
+          <textarea id="voice-text-input" class="input" rows="3" placeholder="Например: тарелка борща, 2 кусочка ржаного хлеба и чай без сахара" maxlength="400"></textarea>
+        </label>
+
+        <button type="button" class="btn btn-soft btn-full" id="voice-parse-btn" style="margin-top: 8px;">
+          Посчитать калории и БЖУ
+        </button>
+
+        <div id="voice-result-box" class="voice-result-box" hidden>
+          <ul class="voice-items-list" id="voice-items-list"></ul>
+          <p class="voice-unmatched small-text" id="voice-unmatched" hidden></p>
+          <div class="calc-preview extra-calc-banner" id="voice-total-banner"></div>
+          <button type="button" class="btn btn-primary btn-full" id="voice-add-all-btn" style="margin-top: 10px;">
+            Добавить всё в сегодняшний день
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="data.js"></script>
+  <script src="programs.js"></script>
+  <script src="foods.js"></script>
+  <script src="voice.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

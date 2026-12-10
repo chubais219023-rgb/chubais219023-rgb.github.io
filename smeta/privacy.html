@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2d5a8e" id="meta-theme-color">
+  <title>Политика конфиденциальности — Смета и заказы для мастера</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell" style="padding-bottom: 32px;">
+    <header class="top-bar">
+      <div class="top-bar-main">
+        <h1 class="top-title">Политика конфиденциальности</h1>
+        <p class="top-subtitle">Приложение «Смета и заказы для мастера»</p>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div>
+        <a class="btn btn-soft" href="index.html">← Вернуться в приложение</a>
+      </div>
+
+      <article class="card">
+        <h2 class="card-title">1. Какие сведения вы вводите</h2>
+        <p class="small-text">Для оформления смет, актов и ведения личного учёта приложение сохраняет только те данные, которые вы сами вносите: ваше имя или название, телефон, город и текст гарантии для шапки документа, список ваших услуг и цен, заказы с именами/телефонами/адресами клиентов, расходы, а также настройки темы и шрифта.</p>
+      </article>
+
+      <article class="card">
+        <h2 class="card-title">2. Где хранятся данные и передаются ли они третьим лицам</h2>
+        <p class="small-text">Все введённые вами сведения хранятся <strong>исключительно в памяти вашего устройства</strong> (в локальном хранилище браузера или приложения).</p>
+        <p class="small-text">Приложение не требует регистрации и учётных записей, не отправляет вашу базу клиентов и финансов на сторонние серверы, не содержит рекламы и отслеживающих счётчиков. Передача сметы или текста расчёта происходит только тогда, когда вы сами нажимаете кнопку «Отправить клиенту» или «Печать / PDF».</p>
+      </article>
+
+      <article class="card">
+        <h2 class="card-title">3. Управление вашими данными</h2>
+        <p class="small-text">Вы можете в любой момент редактировать или удалять заказы, услуги и расходы, сохранить полную резервную копию базы в файл (в разделе «Настройки») для переноса на другое устройство или удалить все записи кнопкой «Очистить все данные».</p>
+        <p class="muted small-text" style="margin-top: 10px;">Дата последнего обновления: 08.12.2026</p>
+      </article>
+
+      <div>
+        <a class="btn btn-soft" href="index.html">← Вернуться в приложение</a>
+      </div>
+    </main>
+  </div>
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('smeta_mastera_v1');
+        if (!raw) return;
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.settings) {
+          if (parsed.settings.largeFont) {
+            document.documentElement.classList.add('large-font');
+            document.body.classList.add('large-font');
+          }
+          if (parsed.settings.darkTheme) {
+            document.body.classList.add('dark-theme');
+            var meta = document.getElementById('meta-theme-color');
+            if (meta) meta.setAttribute('content', '#192230');
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>

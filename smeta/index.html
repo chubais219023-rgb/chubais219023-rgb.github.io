@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070B14" id="meta-theme-color">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="СметаМастера">
+  <title>Смета и заказы для мастера</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="bg-monogram" class="bg-monogram no-print" aria-hidden="true">
+    <svg id="bg-monogram-emblem" class="bg-monogram-emblem" viewBox="0 0 320 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="160" cy="160" r="142" fill="currentColor" fill-opacity="0.07" />
+      <circle cx="160" cy="160" r="148" stroke="currentColor" stroke-width="3.2" />
+      <circle cx="160" cy="160" r="136" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.8" />
+      <circle cx="160" cy="160" r="126" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4 7" stroke-opacity="0.7" />
+      <polygon points="160,4 167,12 160,20 153,12" fill="currentColor" />
+      <polygon points="160,300 167,308 160,316 153,308" fill="currentColor" />
+      <polygon points="4,160 12,153 20,160 12,167" fill="currentColor" />
+      <polygon points="300,160 308,153 316,160 308,167" fill="currentColor" />
+      <line x1="68" y1="88" x2="252" y2="88" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.45" />
+      <line x1="68" y1="232" x2="252" y2="232" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.45" />
+      <polygon points="160,83 165,88 160,93 155,88" fill="currentColor" fill-opacity="0.9" />
+      <polygon points="160,227 165,232 160,237 155,232" fill="currentColor" fill-opacity="0.9" />
+      <text id="bg-monogram-text" x="157" y="198" text-anchor="middle" font-size="116" class="bg-monogram-text">СМ</text>
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <header class="top-bar no-print">
+      <div class="top-brand">
+        <div class="top-logo-badge" aria-hidden="true">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085" />
+          </svg>
+        </div>
+        <div class="top-bar-main">
+          <h1 class="top-title" id="header-title">Заказы и сметы</h1>
+          <p class="top-subtitle" id="header-subtitle">Тёмный кокпит</p>
+        </div>
+      </div>
+      <div class="top-controls">
+        <div class="top-pill" id="header-pill">0 ₽</div>
+        <button type="button" id="btn-font-quick" class="top-icon-btn" title="Крупный шрифт" aria-label="Крупный шрифт">Аа</button>
+        <button type="button" id="btn-theme-quick" class="top-icon-btn top-icon-square" title="Сменить тему" aria-label="Сменить тему"></button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ВКЛАДКА 1: ЗАКАЗЫ -->
+      <section class="tab-view active" id="tab-orders" aria-label="Заказы">
+        <div class="hero-balance-card" id="orders-hero-card">
+          <div class="hero-slide-content" id="orders-hero-slide">
+            <div class="hero-top-row">
+              <button type="button" class="hero-date-arrow" id="orders-prev-day" aria-label="Предыдущий день">‹</button>
+              <div class="hero-date-center">
+                <span class="hero-tag" id="orders-hero-tag">Сегодня, 10 дек</span>
+                <span class="hero-label" id="orders-hero-label">Чистая прибыль за день</span>
+              </div>
+              <button type="button" class="hero-date-arrow" id="orders-next-day" aria-label="Следующий день">›</button>
+            </div>
+            <strong class="hero-main-val profit-glow" id="orders-stat-profit">0 ₽</strong>
+            <div class="hero-sub-grid">
+              <div class="hero-sub-cell">
+                <span class="hero-sub-label">Выручка</span>
+                <strong class="hero-sub-val" id="orders-stat-revenue">0 ₽</strong>
+              </div>
+              <div class="hero-sub-cell">
+                <span class="hero-sub-label">В работе</span>
+                <strong class="hero-sub-val" id="orders-stat-active">0</strong>
+              </div>
+            </div>
+          </div>
+          <div class="hero-swipe-hint" id="orders-hero-swipe-hint">‹ смахивайте по дням ›</div>
+        </div>
+
+        <div class="top-order-actions">
+          <button type="button" class="btn btn-accent btn-large" id="btn-new-order">
+            + Новый заказ
+          </button>
+          <button type="button" class="btn btn-primary btn-large" id="btn-voice-order">
+            🎤 Заказ голосом
+          </button>
+        </div>
+
+        <div class="card compact-filters">
+          <div class="search-input-wrap">
+            <input type="text" id="orders-search" class="input" placeholder="Поиск по телефону, адресу или имени..." maxlength="80">
+            <button type="button" class="search-clear-btn" id="orders-search-clear" aria-label="Очистить поиск" hidden>✕</button>
+          </div>
+          <div id="orders-search-hint" class="search-hint muted small-text" hidden></div>
+          <div class="chip-row" id="orders-filter-chips" role="group" aria-label="Фильтр заказов">
+            <button type="button" class="chip active" data-order-chip="today">Сегодня</button>
+            <button type="button" class="chip" data-order-chip="work">В работе</button>
+            <button type="button" class="chip" data-order-chip="estimate">Смета</button>
+            <button type="button" class="chip" data-order-chip="done">Выполненные</button>
+            <button type="button" class="chip" data-order-chip="all">Все</button>
+          </div>
+        </div>
+
+        <div id="orders-empty-card" class="card empty-hero" hidden>
+          <h2>Пока нет заказов</h2>
+          <p class="muted small-text">Создайте первую смету за минуту — посчитайте работы, материалы и сразу отправьте готовый расчёт или PDF клиенту.</p>
+          <div class="stack-actions">
+            <button type="button" class="btn btn-primary btn-block" id="btn-empty-new-order">+ Создать первый заказ</button>
+            <button type="button" class="btn btn-soft btn-block" id="btn-load-demo-orders">Загрузить 2 примера заказов</button>
+          </div>
+        </div>
+
+        <div id="orders-list" class="orders-list"></div>
+      </section>
+
+      <!-- ВКЛАДКА 2: ПРАЙС -->
+      <section class="tab-view" id="tab-price" aria-label="Мой прайс">
+        <details class="card" id="professions-box" open>
+          <summary class="details-summary">Быстрый старт: загрузить готовый прайс по профессии</summary>
+          <p class="muted small-text" style="margin: 8px 0 10px;">Выберите направление — базовые услуги сразу добавятся в ваш прайс, цены потом можно поменять под себя.</p>
+          <div class="chip-row" id="profession-chips"></div>
+          <div style="margin-top: 10px;">
+            <button type="button" class="btn-link" id="btn-hide-professions">Убрать блок «Быстрый старт»</button>
+          </div>
+        </details>
+
+        <div class="card">
+          <div class="card-head wrap">
+            <h2 class="card-title">Мои услуги и цены</h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-danger-soft btn-sm" id="btn-clear-price" hidden>Очистить прайс</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-price">+ Добавить услугу</button>
+            </div>
+          </div>
+          <input type="text" id="price-search" class="input" placeholder="Поиск по прайсу..." maxlength="80" style="margin-bottom: 12px;">
+          <div id="price-list" class="price-list"></div>
+          <div style="margin-top: 10px;" id="show-professions-wrap" hidden>
+            <button type="button" class="btn-link" id="btn-show-professions">Показать готовые прайсы по профессиям</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 3: ДОХОДЫ -->
+      <section class="tab-view" id="tab-money" aria-label="Доходы и расходы">
+        <div class="card no-print-money-hide">
+          <div class="segmented" id="money-period-switch" role="tablist" aria-label="Период статистики">
+            <button type="button" class="seg-btn active" data-money-mode="day">День</button>
+            <button type="button" class="seg-btn" data-money-mode="month">Месяц</button>
+            <button type="button" class="seg-btn" data-money-mode="all">Всё время</button>
+          </div>
+          <div class="month-nav" id="money-period-nav">
+            <button type="button" class="icon-nav-btn" id="money-prev-period" aria-label="Предыдущий период">‹</button>
+            <div class="month-nav-center">
+              <strong id="money-period-title">Сегодня</strong>
+              <span class="muted small-text" id="money-period-sub">Показатели за день</span>
+            </div>
+            <button type="button" class="icon-nav-btn" id="money-next-period" aria-label="Следующий период">›</button>
+          </div>
+          <div class="center-link-wrap" id="money-today-wrap" hidden>
+            <button type="button" class="btn-link" id="money-go-today">Вернуться на сегодня</button>
+          </div>
+        </div>
+
+        <div id="printable-money-sheet">
+          <div class="print-only print-header" id="money-print-header"></div>
+
+          <div class="card swipeable-card" id="money-summary-card">
+            <div class="money-slide-content" id="money-summary-slide">
+              <div class="profit-hero">
+                <span class="muted small-text">Чистая прибыль мастера</span>
+                <strong class="profit-big" id="money-net-profit">0 ₽</strong>
+              </div>
+              <div class="money-grid">
+                <div class="stat-box">
+                  <div class="stat-label">Выручка от клиентов</div>
+                  <div class="stat-value" id="money-revenue">0 ₽</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Выполнено заказов</div>
+                  <div class="stat-value" id="money-done-count">0</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Средний чек</div>
+                  <div class="stat-value" id="money-avg-check">0 ₽</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Смет и в работе</div>
+                  <div class="stat-value" id="money-pipeline">0 ₽</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Материалы и выезды по заказам</div>
+                  <div class="stat-value" id="money-order-costs">0 ₽</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Процент фирмам</div>
+                  <div class="stat-value" id="money-firm-costs">0 ₽</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Расходы по категориям</div>
+                  <div class="stat-value" id="money-general-costs">0 ₽</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Всего затрат</div>
+                  <div class="stat-value" id="money-total-costs">0 ₽</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="money-daily-card" hidden>
+            <h2 class="card-title">Итоги по дням</h2>
+            <p class="muted small-text" style="margin: 2px 0 10px;">Нажмите на день, чтобы открыть его подробно</p>
+            <div id="money-daily-list" class="daily-stats-list"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Заявки по времени дня</h2>
+            <p class="muted small-text" style="margin: 2px 0 10px;">Утро 06:00–12:00 · День 12:00–16:00 · Вечер 16:00–22:00</p>
+            <div id="money-time-stats" class="stat-bars-list"></div>
+          </div>
+
+          <div class="card no-print">
+            <h2 class="card-title" id="money-chart-title">Выручка и прибыль за 7 дней</h2>
+            <div class="chart-box" style="margin-top: 10px;">
+              <svg id="money-chart" class="money-chart" viewBox="0 0 500 200" role="img" aria-label="График выручки и прибыли"></svg>
+            </div>
+            <div class="chart-legend">
+              <span class="legend-item"><i class="leg-box rev"></i> Выручка</span>
+              <span class="legend-item"><i class="leg-box prof"></i> Чистая прибыль</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Затраты по категориям</h2>
+            <p class="muted small-text" style="margin: 2px 0 10px;">Включая процент фирмам и расходы по заказам</p>
+            <div id="money-expense-categories" class="stat-bars-list"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Записать расход</h2>
+            <form id="expense-form" class="expense-form no-print">
+              <select id="exp-category" class="input" aria-label="Категория затраты"></select>
+              <input type="text" id="exp-custom-category" class="input" maxlength="40" placeholder="Название своей категории (например: Парковка)" hidden>
+              <input type="text" id="exp-title" class="input" placeholder="Название затраты (напр. Авито, АЗС — необязательно)" maxlength="70">
+              <div class="two-cols">
+                <input type="number" id="exp-amount" class="input" min="1" max="999999" placeholder="Сумма, ₽" required>
+                <input type="date" id="exp-date" class="input" required>
+              </div>
+              <button type="submit" class="btn btn-soft btn-block">+ Записать расход</button>
+            </form>
+            <div class="exp-list-bar no-print">
+              <div class="exp-list-switch" id="exp-list-mode">
+                <button type="button" class="chip active" data-exp-mode="month">За месяц</button>
+                <button type="button" class="chip" data-exp-mode="day">За день</button>
+              </div>
+              <input type="date" id="exp-filter-date" class="input exp-filter-date" aria-label="Выбрать конкретный день расходов">
+            </div>
+            <div id="exp-list-summary" class="exp-list-summary muted small-text"></div>
+            <div id="expenses-cat-chips" class="chip-row no-print" style="margin: 0 0 10px;"></div>
+            <div id="expenses-list" class="expenses-list"></div>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-block no-print" id="btn-print-money">
+          Распечатать финотчёт / PDF
+        </button>
+      </section>
+
+      <!-- ВКЛАДКА 4: НАСТРОЙКИ -->
+      <section class="tab-view" id="tab-settings" aria-label="Настройки">
+        <div class="card">
+          <h2 class="card-title">Данные мастера для Сметы и Акта</h2>
+          <p class="muted small-text" style="margin: 4px 0 12px;">Эти сведения автоматически подставятся в шапку сметы и в сообщение для клиента.</p>
+          <form id="settings-form" class="stack-form">
+            <label class="field">
+              <span>Имя мастера или название</span>
+              <input type="text" id="set-master-name" class="input" maxlength="60" placeholder="Например: Мастер Андрей">
+            </label>
+            <div class="two-cols">
+              <label class="field">
+                <span>Телефон</span>
+                <input type="tel" id="set-master-phone" class="input" maxlength="30" placeholder="+7 (999) 000-00-00">
+              </label>
+              <div class="field city-search-wrap">
+                <span>Город</span>
+                <input type="text" id="set-master-city" class="input" maxlength="40" placeholder="Начните вводить город..." autocomplete="off">
+                <div class="city-suggestions" id="city-suggestions" hidden></div>
+              </div>
+            </div>
+            <label class="field">
+              <span>Текст гарантии в конце документа</span>
+              <input type="text" id="set-warranty" class="input" maxlength="120" placeholder="Гарантия на выполненные работы — 12 месяцев.">
+            </label>
+            <label class="field">
+              <span>Документ по умолчанию</span>
+              <select id="set-default-doc" class="input">
+                <option value="estimate">Смета (расчёт стоимости)</option>
+                <option value="act">Акт выполненных работ</option>
+                <option value="receipt">Квитанция на оплату</option>
+              </select>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Сохранить реквизиты</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="setting-row" style="padding-top: 0; border-bottom: none;">
+            <div class="setting-info">
+              <h2 class="card-title">Фоновая монограмма</h2>
+              <span class="muted small-text" id="monogram-preview-label">Инициалы «СМ» на заднем плане</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-monogram">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="monogram-setting-block">
+            <span class="monogram-setting-label">Цвет рамки и инициалов</span>
+            <div class="monogram-swatches" id="monogram-theme-swatches">
+              <button type="button" class="monogram-swatch active" data-monogram-theme="gold" title="Золото" aria-label="Золото"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="copper" title="Медь" aria-label="Медь"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="teal" title="Бирюза" aria-label="Бирюза"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="violet" title="Аметист" aria-label="Аметист"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="ruby" title="Рубин" aria-label="Рубин"></button>
+            </div>
+          </div>
+          <div class="monogram-setting-block">
+            <span class="monogram-setting-label">Яркость</span>
+            <div class="monogram-intensity-grid" id="monogram-intensity-row">
+              <button type="button" class="monogram-int-btn" data-monogram-intensity="subtle">Мягко</button>
+              <button type="button" class="monogram-int-btn active" data-monogram-intensity="medium">Чётко</button>
+              <button type="button" class="monogram-int-btn" data-monogram-intensity="bold">Ярко</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Оформление</h2>
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>Крупный шрифт</strong>
+              <span class="muted small-text">Увеличивает цифры, кнопки и текст</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-large-font">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>Тёмная тема</strong>
+              <span class="muted small-text">Удобно работать вечером или в машине</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-dark-theme">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Резервная копия</h2>
+          <p class="muted small-text" style="margin: 6px 0 12px;">Все заказы, клиенты и прайс хранятся только на вашем устройстве. Сохраняйте копию, чтобы легко перенести базу на новый телефон.</p>
+          <div class="stack-actions">
+            <button type="button" class="btn btn-primary btn-block" id="btn-export-backup">Сохранить копию в файл</button>
+            <button type="button" class="btn btn-soft btn-block" id="btn-import-backup">Восстановить из копии</button>
+            <input type="file" id="input-import-file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">О приложении</h2>
+          <div class="stack-actions" style="margin-top: 10px;">
+            <button type="button" class="btn btn-soft btn-block" id="btn-share-app">Поделиться приложением</button>
+            <a class="btn btn-soft btn-block" href="privacy.html">Политика конфиденциальности</a>
+            <button type="button" class="btn btn-danger-soft btn-block" id="btn-clear-all">Очистить все данные</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+    <nav class="bottom-nav no-print" aria-label="Разделы приложения">
+      <button type="button" class="nav-btn active" data-tab="orders">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+          <line x1="8" y1="8" x2="16" y2="8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <line x1="8" y1="12" x2="16" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <line x1="8" y1="16" x2="13" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Заказы</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="price">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Прайс</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="money">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+          <circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <span>Доходы</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        </svg>
+        <span>Настройки</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ЗАКАЗ / СМЕТА -->
+  <div class="modal-backdrop no-print" id="order-modal" hidden>
+    <div class="modal-sheet modal-wide" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
+      <div class="modal-head">
+        <h3 id="order-modal-title">Новый заказ</h3>
+        <button type="button" class="modal-close" data-close-modal="order-modal" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="order-form" novalidate>
+        <input type="hidden" id="ord-id">
+        <div class="two-cols">
+          <label class="field">
+            <span>Имя клиента (необязательно)</span>
+            <input type="text" id="ord-client-name" class="input" maxlength="60" placeholder="Например: Сергей">
+          </label>
+          <label class="field">
+            <span>Телефон (необязательно)</span>
+            <input type="tel" id="ord-client-phone" class="input" maxlength="30" placeholder="+7 (900) 000-00-00">
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Адрес объекта (необязательно)</span>
+          <input type="text" id="ord-address" class="input" maxlength="100" placeholder="Улица, дом, квартира">
+        </label>
+
+        <div class="two-cols">
+          <label class="field">
+            <span>Дата</span>
+            <input type="date" id="ord-date" class="input" required>
+          </label>
+          <label class="field">
+            <span>Время заявки</span>
+            <input type="time" id="ord-time" class="input">
+          </label>
+        </div>
+
+        <div class="two-cols">
+          <label class="field">
+            <span>Статус заказа</span>
+            <select id="ord-status" class="input">
+              <option value="estimate">Смета (согласование)</option>
+              <option value="work" selected>В работе</option>
+              <option value="done">Выполнено</option>
+              <option value="canceled">Отменён</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Заказ от фирмы (% от прибыли)</span>
+            <input type="number" id="ord-firm-pct" class="input" min="0" max="100" step="1" value="0" placeholder="0">
+          </label>
+        </div>
+
+        <div class="chip-row firm-chips" id="ord-firm-chips">
+          <button type="button" class="chip active" data-firm-pct="0">Свой (0%)</button>
+          <button type="button" class="chip" data-firm-pct="30">Фирма 30%</button>
+          <button type="button" class="chip" data-firm-pct="40">Фирма 40%</button>
+          <button type="button" class="chip" data-firm-pct="50">Фирма 50%</button>
+        </div>
+
+        <div class="sub-box">
+          <div class="sub-box-head">
+            <strong>Работы и услуги</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-order-voice-works">🎤 Голосом</button>
+              <button type="button" class="btn btn-soft btn-sm" id="btn-add-custom-work">+ Своя работа</button>
+            </div>
+          </div>
+          <div class="price-pick-row">
+            <select id="ord-price-select" class="input"></select>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-add-from-price">+ В смету</button>
+          </div>
+          <div id="ord-works-list" class="line-items"></div>
+        </div>
+
+        <div class="sub-box">
+          <div class="sub-box-head">
+            <strong>Материалы и расходы по заказу</strong>
+            <button type="button" class="btn btn-soft btn-sm" id="btn-add-material">+ Добавить</button>
+          </div>
+          <p class="muted small-text" style="margin: 0 0 8px;">Отметьте, оплачивает материал клиент (попадёт в смету) или это ваш личный расход на заказ (дорога, расходники).</p>
+          <div id="ord-materials-list" class="line-items"></div>
+        </div>
+
+        <div class="two-cols">
+          <label class="field">
+            <span>Скидка клиенту</span>
+            <input type="number" id="ord-discount-val" class="input" min="0" max="999999" value="0">
+          </label>
+          <label class="field">
+            <span>Тип скидки</span>
+            <select id="ord-discount-type" class="input">
+              <option value="rub">В рублях (₽)</option>
+              <option value="pct">В процентах (%)</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Личная заметка мастера (клиенту не печатается)</span>
+          <input type="text" id="ord-note" class="input" maxlength="120" placeholder="Домофон, время приезда, способ оплаты...">
+        </label>
+
+        <div class="order-live-totals" id="ord-live-totals"></div>
+        <div class="form-error" id="ord-form-error" hidden></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-soft" data-close-modal="order-modal">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить заказ</button>
+        </div>
+        <button type="button" class="btn btn-danger-soft btn-block" id="btn-delete-order" style="margin-top: 10px;" hidden>
+          Удалить этот заказ
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ПРОСМОТР СМЕТЫ / АКТА И ПЕЧАТЬ В PDF -->
+  <div class="modal-backdrop" id="doc-modal" hidden>
+    <div class="modal-sheet modal-wide" role="dialog" aria-modal="true" aria-labelledby="doc-modal-title">
+      <div class="modal-head no-print">
+        <h3 id="doc-modal-title">Смета и документы</h3>
+        <button type="button" class="modal-close" data-close-modal="doc-modal" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="segmented doc-type-switch no-print" id="doc-type-switch">
+        <button type="button" class="seg-btn active" data-doc-type="estimate">Смета</button>
+        <button type="button" class="seg-btn" data-doc-type="act">Акт работ</button>
+        <button type="button" class="seg-btn" data-doc-type="receipt">Квитанция</button>
+      </div>
+
+      <div class="printable-doc" id="printable-doc"></div>
+
+      <div class="modal-actions no-print" style="margin-top: 14px;">
+        <button type="button" class="btn btn-primary" id="btn-doc-print">Печать / PDF</button>
+        <button type="button" class="btn btn-soft" id="btn-doc-share">Отправить клиенту</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ДОБАВИТЬ / ИЗМЕНИТЬ УСЛУГУ В ПРАЙСЕ -->
+  <div class="modal-backdrop no-print" id="price-modal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="price-modal-title">
+      <div class="modal-head">
+        <h3 id="price-modal-title">Новая услуга</h3>
+        <button type="button" class="modal-close" data-close-modal="price-modal" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="price-form" novalidate>
+        <input type="hidden" id="pr-id">
+        <label class="field">
+          <span>Название услуги</span>
+          <input type="text" id="pr-name" class="input" maxlength="80" placeholder="Например: Замена смесителя" required>
+        </label>
+        <div class="two-cols">
+          <label class="field">
+            <span>Категория</span>
+            <input type="text" id="pr-category" class="input" maxlength="30" placeholder="Сантехника">
+          </label>
+          <label class="field">
+            <span>Единица</span>
+            <select id="pr-unit" class="input">
+              <option value="шт">шт</option>
+              <option value="услуга">услуга</option>
+              <option value="м²">м²</option>
+              <option value="м.п.">м.п.</option>
+              <option value="час">час</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span>Цена, ₽</span>
+          <input type="number" id="pr-price" class="input" min="0" max="999999" placeholder="1500" required>
+        </label>
+        <div class="form-error" id="pr-form-error" hidden></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-soft" data-close-modal="price-modal">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ОТПРАВКА КЛИЕНТУ (МЕССЕНДЖЕРЫ, ПОЧТА, СМС) -->
+  <div class="modal-backdrop no-print" id="share-text-modal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="share-text-title">
+      <div class="modal-head">
+        <h3 id="share-text-title">Отправить клиенту</h3>
+        <button type="button" class="modal-close" data-close-modal="share-text-modal" aria-label="Закрыть">✕</button>
+      </div>
+      <label class="field">
+        <span>Текст расчёта (при желании можно поправить)</span>
+        <textarea id="share-client-textarea" class="input" rows="8"></textarea>
+      </label>
+      <label class="field">
+        <span>Почта клиента (если отправляете на почту)</span>
+        <input type="email" id="share-client-email" class="input" placeholder="ivan@example.ru">
+      </label>
+
+      <div class="share-channels-grid">
+        <button type="button" class="btn btn-wa" id="btn-share-whatsapp">Ватсап</button>
+        <button type="button" class="btn btn-tg" id="btn-share-telegram">Телеграм</button>
+        <button type="button" class="btn btn-primary" id="btn-share-email">На почту</button>
+        <button type="button" class="btn btn-soft" id="btn-share-sms">По СМС</button>
+        <button type="button" class="btn btn-soft" id="btn-share-native">МАКС / ВК / другие</button>
+        <button type="button" class="btn btn-soft" id="btn-copy-client-text">Скопировать</button>
+      </div>
+
+      <button type="button" class="btn btn-soft btn-block" data-close-modal="share-text-modal">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ГОЛОСОВОЙ ВВОД ЗАКАЗА И СМЕТЫ -->
+  <div class="modal-backdrop no-print" id="voice-modal" hidden>
+    <div class="modal-sheet modal-wide" role="dialog" aria-modal="true" aria-labelledby="voice-modal-title">
+      <div class="modal-head">
+        <h3 id="voice-modal-title">Голосовой ввод заказа</h3>
+        <button type="button" class="modal-close" data-close-modal="voice-modal" aria-label="Закрыть">✕</button>
+      </div>
+      <button type="button" class="btn btn-primary btn-block voice-mic-btn" id="voice-mic-btn">
+        🎤 Нажмите и продиктуйте весь заказ
+      </button>
+      <p class="muted small-text voice-status" id="voice-status">
+        Можно сказать всё сразу: имя, телефон, адрес, что сделали и сумму — или нажать микрофон напротив нужной строки.
+      </p>
+
+      <div class="chip-row" id="voice-examples" style="margin-bottom: 10px;">
+        <button type="button" class="chip" data-voice-sample="Имя Алексей 89101234567 улица Ленина 14 кв 52 замена замка сумма 2800">Имя + тел + адрес + сумма</button>
+        <button type="button" class="chip" data-voice-sample="Клиент Ольга телефон 8 905 555 44 33 адрес Гагарина 15 установка розетки 5 штук по 450 рублей, дорога 300 рублей">5 точек + телефон</button>
+        <button type="button" class="chip" data-voice-sample="Иван +7 920 111 22 33 проспект Мира 8 починил смеситель 2200 рублей">Сантехника одной фразой</button>
+      </div>
+
+      <label class="field">
+        <span>Текст диктовки (можно поправить или надиктовать с клавиатуры)</span>
+        <textarea id="voice-text-input" class="input" rows="2" placeholder="Например: Алексей 89101234567 улица Ленина 14 кв 52 замена замка сумма 2800" maxlength="500"></textarea>
+      </label>
+
+      <button type="button" class="btn btn-soft btn-block" id="voice-parse-btn">
+        Разобрать по позициям
+      </button>
+
+      <div class="voice-fields-box" id="voice-fields-box">
+        <div class="voice-fields-title">Заказ по позициям</div>
+        <div id="voice-client-fields" class="voice-fields-group">
+          <label class="field">
+            <span>Имя клиента</span>
+            <div class="voice-field-row">
+              <input type="text" id="voice-field-name" class="input" placeholder="Например: Алексей" maxlength="80">
+              <button type="button" class="voice-field-mic" data-voice-field="name" aria-label="Продиктовать имя">🎤</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>Телефон</span>
+            <div class="voice-field-row">
+              <input type="tel" id="voice-field-phone" class="input" placeholder="+7 (9__) ___-__-__" maxlength="30">
+              <button type="button" class="voice-field-mic" data-voice-field="phone" aria-label="Продиктовать телефон">🎤</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>Адрес</span>
+            <div class="voice-field-row">
+              <input type="text" id="voice-field-address" class="input" placeholder="Улица, дом, квартира" maxlength="160">
+              <button type="button" class="voice-field-mic" data-voice-field="address" aria-label="Продиктовать адрес">🎤</button>
+            </div>
+          </label>
+        </div>
+
+        <div class="voice-work-sum-grid">
+          <label class="field">
+            <span>Что сделал</span>
+            <div class="voice-field-row">
+              <input type="text" id="voice-field-work" class="input" placeholder="Например: Замена замка" maxlength="160">
+              <button type="button" class="voice-field-mic" data-voice-field="work" aria-label="Продиктовать работу">🎤</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>Сумма, ₽</span>
+            <div class="voice-field-row">
+              <input type="number" id="voice-field-sum" class="input" min="0" step="10" placeholder="0">
+              <button type="button" class="voice-field-mic" data-voice-field="sum" aria-label="Продиктовать сумму">🎤</button>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="voice-preview-box" id="voice-preview-box" hidden>
+        <ul id="voice-preview-list" class="voice-preview-list"></ul>
+        <div id="voice-preview-totals" class="order-live-totals"></div>
+        <p id="voice-unmatched" class="voice-unmatched small-text" hidden></p>
+      </div>
+
+      <div class="modal-actions" id="voice-new-actions" style="margin-top: 12px;">
+        <button type="button" class="btn btn-soft" id="btn-voice-to-editor">Открыть в редакторе</button>
+        <button type="button" class="btn btn-primary" id="btn-voice-save-now">Сразу сохранить заказ</button>
+      </div>
+      <button type="button" class="btn btn-primary btn-block" id="btn-voice-append-now" style="margin-top: 12px;" hidden>
+        Добавить в текущий заказ
+      </button>
+    </div>
+  </div>
+
+  <div class="toast no-print" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="presets.js"></script>
+  <script src="voice.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

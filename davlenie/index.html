@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070B14" id="meta-theme-color">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Давление">
+  <title>Дневник давления и таблетки</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="bg-monogram" class="bg-monogram no-print" aria-hidden="true">
+    <svg id="bg-monogram-emblem" class="bg-monogram-emblem" viewBox="0 0 320 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="160" cy="160" r="142" fill="currentColor" fill-opacity="0.07" />
+      <circle cx="160" cy="160" r="148" stroke="currentColor" stroke-width="3.2" />
+      <circle cx="160" cy="160" r="136" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.8" />
+      <circle cx="160" cy="160" r="126" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4 7" stroke-opacity="0.7" />
+      <polygon points="160,4 167,12 160,20 153,12" fill="currentColor" />
+      <polygon points="160,300 167,308 160,316 153,308" fill="currentColor" />
+      <polygon points="4,160 12,153 20,160 12,167" fill="currentColor" />
+      <polygon points="300,160 308,153 316,160 308,167" fill="currentColor" />
+      <line x1="68" y1="88" x2="252" y2="88" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.45" />
+      <line x1="68" y1="232" x2="252" y2="232" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.45" />
+      <polygon points="160,83 165,88 160,93 155,88" fill="currentColor" fill-opacity="0.9" />
+      <polygon points="160,227 165,232 160,237 155,232" fill="currentColor" fill-opacity="0.9" />
+      <text id="bg-monogram-text" x="157" y="198" text-anchor="middle" font-size="116" class="bg-monogram-text">ДД</text>
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <header class="top-bar no-print">
+      <div class="top-brand">
+        <div class="top-logo-badge" aria-hidden="true">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h3.5l2.25-6 4 12 2.25-6h4.5" />
+          </svg>
+        </div>
+        <div class="top-bar-main">
+          <h1 class="top-title" id="header-title">Дневник давления</h1>
+          <p class="top-subtitle" id="header-subtitle">Сегодня · Быстрая запись замеров</p>
+        </div>
+      </div>
+      <div class="top-controls">
+        <div class="top-pill" id="header-pill">Нет замеров</div>
+        <button type="button" id="btn-font-quick" class="top-icon-btn" title="Крупный шрифт" aria-label="Крупный шрифт">Аа</button>
+        <button type="button" id="btn-theme-quick" class="top-icon-btn top-icon-square" title="Сменить тему" aria-label="Сменить тему"></button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ВКЛАДКА 1: ДАВЛЕНИЕ -->
+      <section class="tab-view active" id="tab-pressure" aria-label="Давление">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Новое измерение</h2>
+            <button type="button" class="btn-link" id="btn-fill-last" hidden>Как в прошлый раз</button>
+          </div>
+
+          <form id="pressure-form" novalidate>
+            <div class="bp-inputs-grid">
+              <div class="bp-field">
+                <label class="bp-label" for="input-sys">Верхнее</label>
+                <div class="stepper">
+                  <button type="button" class="step-btn" data-target="input-sys" data-step="-1" aria-label="Уменьшить верхнее давление">−</button>
+                  <input type="number" id="input-sys" inputmode="numeric" min="50" max="260" placeholder="120" required>
+                  <button type="button" class="step-btn" data-target="input-sys" data-step="1" aria-label="Увеличить верхнее давление">+</button>
+                </div>
+              </div>
+
+              <div class="bp-field">
+                <label class="bp-label" for="input-dia">Нижнее</label>
+                <div class="stepper">
+                  <button type="button" class="step-btn" data-target="input-dia" data-step="-1" aria-label="Уменьшить нижнее давление">−</button>
+                  <input type="number" id="input-dia" inputmode="numeric" min="30" max="160" placeholder="80" required>
+                  <button type="button" class="step-btn" data-target="input-dia" data-step="1" aria-label="Увеличить нижнее давление">+</button>
+                </div>
+              </div>
+
+              <div class="bp-field">
+                <label class="bp-label" for="input-pulse">Пульс</label>
+                <div class="stepper">
+                  <button type="button" class="step-btn" data-target="input-pulse" data-step="-1" aria-label="Уменьшить пульс">−</button>
+                  <input type="number" id="input-pulse" inputmode="numeric" min="30" max="220" placeholder="72">
+                  <button type="button" class="step-btn" data-target="input-pulse" data-step="1" aria-label="Увеличить пульс">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="live-hint neutral" id="live-hint" aria-live="polite">
+              <span class="hint-dot"></span>
+              <div class="hint-text">
+                <strong>Введите верхнее и нижнее давление</strong>
+                <span>Сразу покажем подсказку по уровню давления и пульса</span>
+              </div>
+            </div>
+
+            <div class="form-block">
+              <div class="field-label">Самочувствие сейчас</div>
+              <div class="feeling-grid" id="feeling-grid" role="group" aria-label="Самочувствие">
+                <button type="button" class="chip-btn active" data-feeling="Отлично">Отлично</button>
+                <button type="button" class="chip-btn" data-feeling="Нормально">Нормально</button>
+                <button type="button" class="chip-btn" data-feeling="Усталость">Усталость</button>
+                <button type="button" class="chip-btn" data-feeling="Болит голова">Болит голова</button>
+                <button type="button" class="chip-btn" data-feeling="Кружится голова">Кружится голова</button>
+                <button type="button" class="chip-btn" data-feeling="Плохо">Плохо</button>
+              </div>
+            </div>
+
+            <div class="datetime-row">
+              <div class="form-field">
+                <label class="field-label" for="input-date">Дата</label>
+                <input type="date" id="input-date" required>
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="input-time">Время</label>
+                <input type="time" id="input-time" required>
+              </div>
+            </div>
+
+            <div class="form-block">
+              <label class="field-label" for="input-note">Заметка (необязательно)</label>
+              <input type="text" id="input-note" maxlength="120" placeholder="Например: утром натощак или после прогулки">
+            </div>
+
+            <div class="form-error" id="pressure-error" hidden></div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-large">
+              Сохранить измерение
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head wrap">
+            <h2 class="card-title">График давления</h2>
+            <div class="seg-control" id="chart-period-group" role="group" aria-label="Период графика">
+              <button type="button" class="seg-btn active" data-days="7">7 дней</button>
+              <button type="button" class="seg-btn" data-days="14">14 дней</button>
+              <button type="button" class="seg-btn" data-days="30">30 дней</button>
+            </div>
+          </div>
+
+          <div class="chart-stats" id="chart-stats"></div>
+
+          <div class="chart-box" id="chart-box">
+            <div class="empty-box" id="chart-empty">
+              Добавьте хотя бы два измерения, чтобы увидеть понятный график изменений.
+            </div>
+            <svg id="bp-chart" class="bp-chart" viewBox="0 0 500 220" role="img" aria-label="График верхнего и нижнего давления" hidden></svg>
+          </div>
+
+          <div class="chart-legend" id="chart-legend" hidden>
+            <span class="legend-item"><i class="leg-line sys"></i> Верхнее</span>
+            <span class="legend-item"><i class="leg-line dia"></i> Нижнее</span>
+            <span class="legend-item"><i class="leg-zone"></i> Зелёная зона нормы</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Последние измерения</h2>
+            <span class="muted small-text" id="readings-count-label"></span>
+          </div>
+          <div id="readings-list" class="readings-list"></div>
+          <button type="button" class="btn btn-soft btn-block" id="btn-show-all-readings" hidden>
+            Показать все записи
+          </button>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 2: ТАБЛЕТКИ -->
+      <section class="tab-view" id="tab-pills" aria-label="Таблетки">
+        <div class="card day-nav-card">
+          <div class="day-nav-row">
+            <button type="button" class="icon-nav-btn" id="pills-prev-day" aria-label="Предыдущий день">‹</button>
+            <div class="day-nav-center">
+              <strong id="pills-date-title">Сегодня</strong>
+              <span class="muted small-text" id="pills-date-sub"></span>
+            </div>
+            <button type="button" class="icon-nav-btn" id="pills-next-day" aria-label="Следующий день">›</button>
+          </div>
+          <div class="day-nav-extra" id="pills-today-wrap" hidden>
+            <button type="button" class="btn-link" id="pills-go-today">Вернуться к сегодняшнему дню</button>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-bar">
+              <div class="progress-fill" id="pills-progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="progress-caption" id="pills-progress-text">На этот день приёмов пока нет</div>
+          </div>
+        </div>
+
+        <div id="pills-empty-state" class="card empty-meds-card" hidden>
+          <h2>Расписание приёма лекарств</h2>
+          <p class="muted">Добавьте свои таблетки или витамины. Приложение подскажет расписание на утро, день и вечер, а при нажатии «Выпил» само посчитает остаток в упаковке.</p>
+          <div class="stack-actions">
+            <button type="button" class="btn btn-primary btn-block" id="btn-add-med-empty">+ Добавить лекарство</button>
+            <button type="button" class="btn btn-soft btn-block" id="btn-load-demo-meds">Добавить пример для знакомства</button>
+          </div>
+        </div>
+
+        <div id="pills-schedule-slots"></div>
+
+        <div class="card">
+          <div class="card-head wrap">
+            <h2 class="card-title">Мои лекарства и остатки</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-add-med">+ Добавить</button>
+          </div>
+          <div id="meds-manage-list" class="meds-manage-list"></div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 3: ДЛЯ ВРАЧА -->
+      <section class="tab-view" id="tab-doctor" aria-label="Для врача">
+        <div class="card no-print">
+          <div class="card-head wrap">
+            <h2 class="card-title">Отчёт для врача</h2>
+            <div class="seg-control" id="doctor-period-group" role="group" aria-label="Период отчёта">
+              <button type="button" class="seg-btn active" data-days="14">14 дней</button>
+              <button type="button" class="seg-btn" data-days="30">30 дней</button>
+            </div>
+          </div>
+          <div class="doctor-actions">
+            <button type="button" class="btn btn-primary" id="btn-print-report">
+              Распечатать / PDF
+            </button>
+            <button type="button" class="btn btn-soft" id="btn-share-family">
+              Отправить сводку близким
+            </button>
+          </div>
+        </div>
+
+        <div class="print-sheet">
+          <div class="print-only print-header" id="print-header"></div>
+
+          <div class="card">
+            <h2 class="card-title" id="doctor-summary-title">Сводка за 14 дней</h2>
+            <div class="doctor-summary-grid" id="doctor-summary-grid"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Принимаемые лекарства</h2>
+            <div id="doctor-meds-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Таблица измерений</h2>
+              <span class="muted small-text" id="doctor-table-count"></span>
+            </div>
+            <div class="table-wrap">
+              <table class="doctor-table" id="doctor-table">
+                <thead>
+                  <tr>
+                    <th>Дата и время</th>
+                    <th>Давление</th>
+                    <th>Пульс</th>
+                    <th>Оценка</th>
+                    <th>Самочувствие</th>
+                  </tr>
+                </thead>
+                <tbody id="doctor-table-body"></tbody>
+              </table>
+            </div>
+            <div class="empty-box" id="doctor-table-empty" hidden>
+              За выбранный период пока нет записей давления.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 4: НАСТРОЙКИ -->
+      <section class="tab-view" id="tab-settings" aria-label="Настройки">
+        <div class="card">
+          <div class="setting-row" style="padding-top: 0; border-bottom: none;">
+            <div class="setting-info">
+              <h2 class="card-title">Фоновая монограмма</h2>
+              <span class="muted small-text" id="monogram-preview-label">Инициалы «ДД» на заднем плане</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-monogram">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="monogram-setting-block">
+            <span class="monogram-setting-label">Цвет рамки и инициалов</span>
+            <div class="monogram-swatches" id="monogram-theme-swatches">
+              <button type="button" class="monogram-swatch active" data-monogram-theme="gold" title="Золото" aria-label="Золото"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="copper" title="Медь" aria-label="Медь"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="teal" title="Бирюза" aria-label="Бирюза"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="violet" title="Аметист" aria-label="Аметист"></button>
+              <button type="button" class="monogram-swatch" data-monogram-theme="ruby" title="Рубин" aria-label="Рубин"></button>
+            </div>
+          </div>
+          <div class="monogram-setting-block">
+            <span class="monogram-setting-label">Яркость</span>
+            <div class="monogram-intensity-grid" id="monogram-intensity-row">
+              <button type="button" class="monogram-int-btn" data-monogram-intensity="subtle">Мягко</button>
+              <button type="button" class="monogram-int-btn active" data-monogram-intensity="medium">Чётко</button>
+              <button type="button" class="monogram-int-btn" data-monogram-intensity="bold">Ярко</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Удобство и внешний вид</h2>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>Крупный шрифт</strong>
+              <span class="muted small-text">Увеличивает буквы, цифры и кнопки на всех экранах</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-large-font">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>Тёмная тема</strong>
+              <span class="muted small-text">Спокойный тёмный фон для чтения вечером</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggle-dark-theme">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Личные данные для отчёта</h2>
+          <div class="form-block" style="margin-top: 10px;">
+            <label class="field-label" for="input-user-name">Имя (для заголовка в таблице врача)</label>
+            <input type="text" id="input-user-name" maxlength="60" placeholder="Например: Анна Петровна">
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Резервная копия</h2>
+          <p class="muted small-text" style="margin: 6px 0 12px;">
+            Все ваши замеры и лекарства хранятся только в памяти этого устройства. Сохраняйте копию в файл, чтобы не потерять записи при смене телефона.
+          </p>
+          <div class="stack-actions">
+            <button type="button" class="btn btn-primary btn-block" id="btn-export-backup">
+              Сохранить резервную копию
+            </button>
+            <button type="button" class="btn btn-soft btn-block" id="btn-import-backup">
+              Восстановить из копии
+            </button>
+            <input type="file" id="input-import-file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Поделиться и о приложении</h2>
+          <div class="stack-actions" style="margin-top: 10px;">
+            <button type="button" class="btn btn-soft btn-block" id="btn-share-app">
+              Поделиться приложением
+            </button>
+            <a class="btn btn-soft btn-block" href="privacy.html">
+              Политика конфиденциальности
+            </a>
+            <button type="button" class="btn btn-danger-soft btn-block" id="btn-clear-all">
+              Очистить все данные
+            </button>
+          </div>
+          <p class="muted small-text" style="margin: 14px 0 0;">
+            Важно: приложение предназначено для личного дневника и не заменяет консультацию врача. При резком повышении давления или плохом самочувствии обратитесь за медицинской помощью.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+    <nav class="bottom-nav no-print" aria-label="Основные разделы">
+      <button type="button" class="nav-btn active" data-tab="pressure">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 21s-7-4.5-9.2-8.7C1 8.8 3.2 5 7 5c2.2 0 3.9 1.2 5 2.8C13.1 6.2 14.8 5 17 5c3.8 0 6 3.8 4.2 7.3C19 16.5 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M6.5 12h2.6l1.4-3 2 6 1.5-3h3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Давление</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="pills">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="8" width="16" height="8" rx="4" transform="rotate(-35 12 12)" fill="none" stroke="currentColor" stroke-width="2"/>
+          <line x1="9.7" y1="8.7" x2="14.3" y2="15.3" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <span>Таблетки</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="doctor">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+          <line x1="9" y1="8" x2="15" y2="8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <line x1="9" y1="12" x2="15" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <line x1="9" y1="16" x2="13" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Для врача</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        </svg>
+        <span>Настройки</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: ДОБАВИТЬ / ИЗМЕНИТЬ ЛЕКАРСТВО -->
+  <div class="modal-backdrop" id="med-modal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="med-modal-title">
+      <div class="modal-head">
+        <h3 id="med-modal-title">Новое лекарство</h3>
+        <button type="button" class="modal-close" id="med-modal-close" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="med-form" novalidate>
+        <input type="hidden" id="med-edit-id">
+        <div class="form-block">
+          <label class="field-label" for="med-name">Название лекарства</label>
+          <input type="text" id="med-name" maxlength="60" placeholder="Например: Лозартан или Магний B6" required>
+        </div>
+
+        <div class="two-cols">
+          <div class="form-block">
+            <label class="field-label" for="med-dose">Дозировка (если нужно)</label>
+            <input type="text" id="med-dose" maxlength="30" placeholder="Например: 50 мг">
+          </div>
+          <div class="form-block">
+            <label class="field-label" for="med-per-take">Штук за 1 приём</label>
+            <input type="number" id="med-per-take" step="0.25" min="0.25" max="20" value="1" required>
+          </div>
+        </div>
+
+        <div class="quick-amounts" id="quick-per-take">
+          <button type="button" class="chip-btn" data-amt="0.5">0,5 шт.</button>
+          <button type="button" class="chip-btn active" data-amt="1">1 шт.</button>
+          <button type="button" class="chip-btn" data-amt="1.5">1,5 шт.</button>
+          <button type="button" class="chip-btn" data-amt="2">2 шт.</button>
+        </div>
+
+        <div class="form-block">
+          <div class="field-label">Когда принимать</div>
+          <div class="slot-checks" id="med-slots">
+            <label class="slot-check"><input type="checkbox" value="morning" checked> <span>☀️ Утро</span></label>
+            <label class="slot-check"><input type="checkbox" value="day"> <span>🌤️ День</span></label>
+            <label class="slot-check"><input type="checkbox" value="evening"> <span>🌙 Вечер</span></label>
+          </div>
+        </div>
+
+        <div class="two-cols">
+          <div class="form-block">
+            <label class="field-label" for="med-stock">Сейчас в упаковке (шт.)</label>
+            <input type="number" id="med-stock" step="0.25" min="0" max="999" value="30" required>
+          </div>
+          <div class="form-block">
+            <label class="field-label" for="med-pack-size">В полной пачке (шт.)</label>
+            <input type="number" id="med-pack-size" step="1" min="1" max="999" value="30" required>
+          </div>
+        </div>
+
+        <div class="form-block">
+          <label class="field-label" for="med-note">Пометка (необязательно)</label>
+          <input type="text" id="med-note" maxlength="80" placeholder="Например: до еды, запить водой">
+        </div>
+
+        <div class="form-error" id="med-form-error" hidden></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-soft" id="med-modal-cancel">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: СВОДКА ДЛЯ БЛИЗКИХ (ЗАПАСНОЙ ВАРИАНТ КОПИРОВАНИЯ) -->
+  <div class="modal-backdrop" id="share-modal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+      <div class="modal-head">
+        <h3 id="share-modal-title">Сводка для близких</h3>
+        <button type="button" class="modal-close" id="share-modal-close" aria-label="Закрыть">✕</button>
+      </div>
+      <p class="muted small-text" style="margin-top: 0;">Готовый текст можно скопировать и вставить в переписку или сообщение близким.</p>
+      <textarea id="share-summary-text" class="share-textarea" rows="10" readonly></textarea>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-soft" id="share-modal-cancel">Закрыть</button>
+        <button type="button" class="btn btn-primary" id="btn-copy-summary">Скопировать текст</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

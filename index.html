@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070B14">
+  <title>Мои приложения</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #070B14;
+      color: #F0F9FF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 1.4rem;
+      font-weight: 800;
+      text-align: center;
+    }
+    .sub {
+      margin: 0 0 8px;
+      font-size: 0.9rem;
+      color: #BAE6FD;
+      text-align: center;
+    }
+    .app-card {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      border-radius: 20px;
+      background: rgba(14, 22, 38, 0.72);
+      border: 1px solid rgba(96, 165, 250, 0.55);
+      color: #F0F9FF;
+      text-decoration: none;
+      box-shadow: 0 6px 20px rgba(2, 6, 15, 0.45);
+      transition: transform 0.14s ease, border-color 0.16s ease;
+    }
+    .app-card:hover { transform: translateY(-2px); border-color: #60A5FA; }
+    .app-card::before, .app-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 6px;
+      background: #3B82F6;
+    }
+    .app-card::before { left: 0; }
+    .app-card::after { right: 0; }
+    .app-card.green { border-color: rgba(52, 211, 153, 0.55); }
+    .app-card.green::before, .app-card.green::after { background: #34D399; }
+    .app-card.rose { border-color: rgba(248, 113, 113, 0.55); }
+    .app-card.rose::before, .app-card.rose::after { background: #EF4444; }
+    .title { font-size: 1.05rem; font-weight: 800; }
+    .desc { font-size: 0.82rem; color: #BAE6FD; margin-top: 3px; }
+    .go { font-size: 1.3rem; font-weight: 800; color: #38BDF8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Мои приложения</h1>
+    <p class="sub">Откройте нужное приложение в браузере телефона и установите на экран</p>
+
+    <a class="app-card" href="./smeta/">
+      <div>
+        <div class="title">СметаМастера</div>
+        <div class="desc">Заказы, сметы, акты и учёт прибыли мастера</div>
+      </div>
+      <span class="go">›</span>
+    </a>
+
+    <a class="app-card rose" href="./davlenie/">
+      <div>
+        <div class="title">Дневник давления</div>
+        <div class="desc">Контроль давления, пульса, лекарств и отчёт врачу</div>
+      </div>
+      <span class="go">›</span>
+    </a>
+
+    <a class="app-card green" href="./pitanie/">
+      <div>
+        <div class="title">План питания</div>
+        <div class="desc">Меню на неделю, калории, БЖУ, вода и замеры</div>
+      </div>
+      <span class="go">›</span>
+    </a>
+  </div>
+</body>
+</html>
