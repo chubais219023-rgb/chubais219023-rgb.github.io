@@ -2799,11 +2799,12 @@
       function launchRecognitionCycle() {
         if (voiceUserStopped) return;
         try {
+          var isAndroid = /Android/i.test(navigator.userAgent || '');
           var rec = new SpeechRec();
           voiceRecognition = rec;
           rec.lang = 'ru-RU';
           rec.interimResults = true;
-          rec.continuous = true;
+          rec.continuous = !isAndroid;
 
           var cycleFinal = '';
           var cycleInterim = '';
@@ -2820,18 +2821,46 @@
 
           rec.onresult = function (ev) {
             if (voiceUserStopped) return;
-            cycleFinal = '';
+            var finalParts = [];
             cycleInterim = '';
             for (var i = 0; i < ev.results.length; i++) {
-              var segTxt = ev.results[i][0].transcript || '';
-              if (ev.results[i].isFinal) cycleFinal += segTxt + ' ';
-              else cycleInterim += segTxt;
+              var segTxt = String(ev.results[i][0].transcript || '').trim();
+              if (!segTxt) continue;
+              if (ev.results[i].isFinal) {
+                if (finalParts.length > 0) {
+                  var prev = finalParts[finalParts.length - 1];
+                  var prevLow = prev.toLowerCase();
+                  var segLow = segTxt.toLowerCase();
+                  if (segLow === prevLow || segLow.indexOf(prevLow) === 0) {
+                    finalParts[finalParts.length - 1] = segTxt;
+                  } else if (prevLow.indexOf(segLow) === 0) {
+                    continue;
+                  } else {
+                    finalParts.push(segTxt);
+                  }
+                } else {
+                  finalParts.push(segTxt);
+                }
+              } else {
+                cycleInterim = segTxt;
+              }
             }
-            var parts = [];
-            if (voiceAccumulatedText) parts.push(voiceAccumulatedText);
-            if (cycleFinal.trim()) parts.push(cycleFinal.trim());
-            if (cycleInterim.trim()) parts.push(cycleInterim.trim());
-            var full = parts.join(' ').replace(/\s+/g, ' ').trim();
+            cycleFinal = finalParts.join(' ');
+            var cycleAll = (cycleFinal && cycleInterim)
+              ? (cycleFinal + ' ' + cycleInterim)
+              : (cycleFinal || cycleInterim);
+            var cycleClean = cycleAll.replace(/\s+/g, ' ').trim();
+            var accClean = voiceAccumulatedText.replace(/\s+/g, ' ').trim();
+            var full = accClean;
+            if (cycleClean) {
+              var accLow = accClean.toLowerCase();
+              var cycLow = cycleClean.toLowerCase();
+              if (!accClean) {
+                full = cycleClean;
+              } else if (accLow !== cycLow && accLow.slice(-cycLow.length) !== cycLow) {
+                full = accClean + ' ' + cycleClean;
+              }
+            }
             if (!full) return;
 
             armSilenceTimer(targetField === 'all' ? VOICE_PAUSE_ALL_MS : VOICE_PAUSE_FIELD_MS);
@@ -2866,8 +2895,12 @@
           rec.onend = function () {
             if (cycleClosedByFatalError) return;
             var chunk = (cycleFinal.trim() || cycleInterim.trim());
-            if (chunk && voiceAccumulatedText.slice(-chunk.length) !== chunk) {
-              voiceAccumulatedText = voiceAccumulatedText ? (voiceAccumulatedText + ' ' + chunk) : chunk;
+            if (chunk) {
+              var accLow = voiceAccumulatedText.toLowerCase();
+              var chLow = chunk.toLowerCase();
+              if (accLow !== chLow && accLow.slice(-chLow.length) !== chLow) {
+                voiceAccumulatedText = voiceAccumulatedText ? (voiceAccumulatedText + ' ' + chunk) : chunk;
+              }
             }
             var modalHidden = document.getElementById('voice-modal').hidden;
             if (!voiceUserStopped && isVoiceRecording && !modalHidden && voiceRestartCount < 15) {
