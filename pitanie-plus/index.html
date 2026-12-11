@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <div id="bg-monogram" class="bg-monogram no-print" aria-hidden="true">
@@ -872,10 +872,10 @@
           <button type="button" class="btn btn-primary" id="barcode-start-btn">
             📷 Включить камеру
           </button>
-          <label class="btn btn-soft barcode-photo-label">
+          <label class="btn btn-soft barcode-photo-label" for="barcode-photo-input">
             🖼 По фото
-            <input type="file" id="barcode-photo-input" accept="image/*" capture="environment" hidden>
           </label>
+          <input type="file" id="barcode-photo-input" accept="image/*" class="sr-file-input">
         </div>
 
         <p class="muted small-text barcode-status" id="barcode-status">
@@ -991,7 +991,7 @@
   <script src="programs_medical.js"></script>
   <script src="foods.js"></script>
   <script src="voice.js"></script>
-  <script src="barcode.js"></script>
-  <script src="app.js"></script>
+  <script src="barcode.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
