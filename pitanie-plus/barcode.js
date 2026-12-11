@@ -120,6 +120,43 @@
     return runs;
   }
 
+  function extractRunLengthsAdaptive(grayRow, radius, factor) {
+    var n = grayRow.length;
+    var prefix = new Array(n + 1);
+    prefix[0] = 0;
+    for (var i = 0; i < n; i++) {
+      prefix[i + 1] = prefix[i] + grayRow[i];
+    }
+
+    var runs = [];
+    var currentBlack = false;
+    var len = 0;
+
+    for (var x = 0; x < n; x++) {
+      var l = x - radius;
+      if (l < 0) l = 0;
+      var r = x + radius;
+      if (r >= n) r = n - 1;
+      var localMean = (prefix[r + 1] - prefix[l]) / (r - l + 1);
+      var isBlack = grayRow[x] < localMean * factor && (localMean - grayRow[x]) > 6;
+
+      if (x === 0) {
+        currentBlack = isBlack;
+        len = 1;
+      } else if (isBlack === currentBlack) {
+        len++;
+      } else {
+        runs.push({ black: currentBlack, len: len });
+        currentBlack = isBlack;
+        len = 1;
+      }
+    }
+    if (len > 0) {
+      runs.push({ black: currentBlack, len: len });
+    }
+    return runs;
+  }
+
   function tryDecodeRunsEAN13(runs) {
     // Нужно минимум 59 полос: 3 старт + 24 лево + 5 центр + 24 право + 3 стоп
     if (runs.length < 59) return null;
@@ -141,7 +178,7 @@
       }
 
       // Проверяем тихую зону слева если есть пробел перед стартом
-      if (i > 0 && runs[i - 1].len < unit * 4) continue;
+      if (i > 0 && runs[i - 1].len < unit * 2) continue;
 
       var pos = i + 3;
       var parityStr = '';
@@ -240,7 +277,7 @@
       ) {
         continue;
       }
-      if (i > 0 && runs[i - 1].len < unit * 3.5) continue;
+      if (i > 0 && runs[i - 1].len < unit * 2) continue;
 
       var pos = i + 3;
       var digits = [];
@@ -285,6 +322,13 @@
     return null;
   }
 
+  function tryDecodeWithReversed(runs) {
+    var found = tryDecodeRunsEAN13(runs) || tryDecodeRunsEAN8(runs);
+    if (found) return found;
+    var reversed = runs.slice().reverse();
+    return tryDecodeRunsEAN13(reversed) || tryDecodeRunsEAN8(reversed);
+  }
+
   function decodeGrayBand(grayRow) {
     var min = 255;
     var max = 0;
@@ -295,25 +339,29 @@
       if (v > max) max = v;
       sum += v;
     }
-    if (max - min < 35) return null;
+    if (max - min < 28) return null;
+
+    var radius = Math.max(12, Math.min(48, Math.round(grayRow.length * 0.045)));
+    var adaptiveRuns1 = extractRunLengthsAdaptive(grayRow, radius, 0.96);
+    var found = tryDecodeWithReversed(adaptiveRuns1);
+    if (found) return found;
+
+    var adaptiveRuns2 = extractRunLengthsAdaptive(grayRow, radius, 0.88);
+    found = tryDecodeWithReversed(adaptiveRuns2);
+    if (found) return found;
 
     var avg = sum / grayRow.length;
     var thresholds = [(min + max) * 0.5, avg * 0.92];
 
     for (var t = 0; t < thresholds.length; t++) {
       var runs = extractRunLengths(grayRow, thresholds[t]);
-      var found = tryDecodeRunsEAN13(runs) || tryDecodeRunsEAN8(runs);
-      if (found) return found;
-
-      // Попробуем в обратном направлении (если упаковка перевёрнута)
-      var reversed = runs.slice().reverse();
-      found = tryDecodeRunsEAN13(reversed) || tryDecodeRunsEAN8(reversed);
+      found = tryDecodeWithReversed(runs);
       if (found) return found;
     }
     return null;
   }
 
-  function decodeFromCanvas(canvas) {
+  function decodeFromCanvas(canvas, isPhoto) {
     var w = canvas.width;
     var h = canvas.height;
     if (w < 60 || h < 20) return null;
@@ -321,10 +369,12 @@
     if (!ctx) return null;
 
     var imgData = ctx.getImageData(0, 0, w, h).data;
-    var ratios = [0.5, 0.44, 0.56, 0.38, 0.62, 0.32, 0.68];
+    var hRatios = isPhoto
+      ? [0.5, 0.44, 0.56, 0.38, 0.62, 0.32, 0.68, 0.25, 0.75, 0.18, 0.82, 0.12, 0.88]
+      : [0.5, 0.44, 0.56, 0.38, 0.62, 0.32, 0.68, 0.24, 0.76];
 
-    for (var r = 0; r < ratios.length; r++) {
-      var yCenter = Math.max(2, Math.min(h - 3, Math.floor(h * ratios[r])));
+    for (var r = 0; r < hRatios.length; r++) {
+      var yCenter = Math.max(2, Math.min(h - 3, Math.floor(h * hRatios[r])));
       var grayRow = new Array(w);
       for (var x = 0; x < w; x++) {
         var total = 0;
@@ -336,6 +386,26 @@
       }
       var code = decodeGrayBand(grayRow);
       if (code) return code;
+    }
+
+    // Вертикальные полосы (если штрих-код расположен вертикально на бутылке или фото)
+    var vRatios = isPhoto
+      ? [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82]
+      : [0.5, 0.4, 0.6, 0.3, 0.7];
+
+    for (var vr = 0; vr < vRatios.length; vr++) {
+      var xCenter = Math.max(2, Math.min(w - 3, Math.floor(w * vRatios[vr])));
+      var grayCol = new Array(h);
+      for (var y = 0; y < h; y++) {
+        var totalV = 0;
+        for (var dx = -1; dx <= 1; dx++) {
+          var idxV = (y * w + (xCenter + dx)) * 4;
+          totalV += imgData[idxV] * 0.299 + imgData[idxV + 1] * 0.587 + imgData[idxV + 2] * 0.114;
+        }
+        grayCol[y] = totalV / 3;
+      }
+      var codeV = decodeGrayBand(grayCol);
+      if (codeV) return codeV;
     }
     return null;
   }
@@ -374,23 +444,79 @@
     return Promise.resolve(cachedDetector);
   }
 
+  function drawToCanvas(source, maxDim, cropRatio) {
+    var srcW = source.videoWidth || source.naturalWidth || source.width || 0;
+    var srcH = source.videoHeight || source.naturalHeight || source.height || 0;
+    if (!srcW || !srcH) return null;
+
+    var sx = 0;
+    var sy = 0;
+    var sw = srcW;
+    var sh = srcH;
+    if (cropRatio && cropRatio < 1) {
+      sw = Math.round(srcW * cropRatio);
+      sh = Math.round(srcH * cropRatio);
+      sx = Math.round((srcW - sw) * 0.5);
+      sy = Math.round((srcH - sh) * 0.5);
+    }
+
+    var longest = Math.max(sw, sh);
+    var scale = longest > maxDim ? maxDim / longest : 1;
+    var w = Math.max(1, Math.round(sw * scale));
+    var h = Math.max(1, Math.round(sh * scale));
+
+    if (!hiddenCanvas) hiddenCanvas = document.createElement('canvas');
+    hiddenCanvas.width = w;
+    hiddenCanvas.height = h;
+    var ctx = hiddenCanvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, w, h);
+    return hiddenCanvas;
+  }
+
+  function drawRotated90(srcCanvas) {
+    var rotCanvas = document.createElement('canvas');
+    rotCanvas.width = srcCanvas.height;
+    rotCanvas.height = srcCanvas.width;
+    var rctx = rotCanvas.getContext('2d');
+    if (!rctx) return null;
+    rctx.translate(rotCanvas.width * 0.5, rotCanvas.height * 0.5);
+    rctx.rotate(Math.PI * 0.5);
+    rctx.drawImage(srcCanvas, -srcCanvas.width * 0.5, -srcCanvas.height * 0.5);
+    return rotCanvas;
+  }
+
+  function detectWithDetector(detector, target) {
+    if (!detector || !target) return Promise.resolve(null);
+    return detector
+      .detect(target)
+      .then(function (results) {
+        if (Array.isArray(results)) {
+          for (var i = 0; i < results.length; i++) {
+            var clean = normalizeCode(results[i] && results[i].rawValue);
+            if (clean) return clean;
+          }
+        }
+        return null;
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  function detectOnCanvasPipeline(canvas, detector, isPhoto) {
+    if (!canvas) return Promise.resolve(null);
+    return detectWithDetector(detector, canvas).then(function (nativeCode) {
+      if (nativeCode) return nativeCode;
+      return decodeFromCanvas(canvas, isPhoto);
+    });
+  }
+
   function detectFallbackOnSource(source) {
     try {
-      var srcW = source.videoWidth || source.naturalWidth || source.width || 0;
-      var srcH = source.videoHeight || source.naturalHeight || source.height || 0;
-      if (!srcW || !srcH) return null;
-
-      var maxW = 820;
-      var scale = srcW > maxW ? maxW / srcW : 1;
-      var w = Math.round(srcW * scale);
-      var h = Math.round(srcH * scale);
-
-      if (!hiddenCanvas) hiddenCanvas = document.createElement('canvas');
-      hiddenCanvas.width = w;
-      hiddenCanvas.height = h;
-      var ctx = hiddenCanvas.getContext('2d');
-      ctx.drawImage(source, 0, 0, w, h);
-      return decodeFromCanvas(hiddenCanvas);
+      var canvas = drawToCanvas(source, 960, 1);
+      if (!canvas) return null;
+      return decodeFromCanvas(canvas, false);
     } catch (e) {
       return null;
     }
@@ -401,22 +527,85 @@
 
     return getNativeDetector().then(function (detector) {
       if (detector) {
-        return detector
-          .detect(source)
-          .then(function (results) {
-            if (Array.isArray(results)) {
-              for (var i = 0; i < results.length; i++) {
-                var clean = normalizeCode(results[i] && results[i].rawValue);
-                if (clean) return clean;
-              }
-            }
-            return detectFallbackOnSource(source);
-          })
-          .catch(function () {
-            return detectFallbackOnSource(source);
-          });
+        return detectWithDetector(detector, source).then(function (code) {
+          if (code) return code;
+          return detectFallbackOnSource(source);
+        });
       }
       return detectFallbackOnSource(source);
+    });
+  }
+
+  function loadImageFromFile(file) {
+    if (typeof global.createImageBitmap === 'function') {
+      return global.createImageBitmap(file)
+        .then(function (bmp) {
+          return {
+            source: bmp,
+            cleanup: function () {
+              if (bmp && typeof bmp.close === 'function') {
+                try { bmp.close(); } catch (e) {}
+              }
+            }
+          };
+        })
+        .catch(function () {
+          return loadImageViaTag(file);
+        });
+    }
+    return loadImageViaTag(file);
+  }
+
+  function loadImageViaTag(file) {
+    return new Promise(function (resolve, reject) {
+      var objUrl = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        resolve({
+          source: img,
+          cleanup: function () {
+            try { URL.revokeObjectURL(objUrl); } catch (e) {}
+          }
+        });
+      };
+      img.onerror = function () {
+        try { URL.revokeObjectURL(objUrl); } catch (e) {}
+        reject(new Error('image-load-failed'));
+      };
+      img.src = objUrl;
+    });
+  }
+
+  function detectInPhoto(file) {
+    if (!file) return Promise.resolve(null);
+
+    return Promise.all([loadImageFromFile(file), getNativeDetector()]).then(function (pair) {
+      var loaded = pair[0];
+      var detector = pair[1];
+      var source = loaded.source;
+
+      function finish(res) {
+        loaded.cleanup();
+        return res;
+      }
+
+      var fullCanvas = drawToCanvas(source, 1600, 1);
+      return detectOnCanvasPipeline(fullCanvas, detector, true)
+        .then(function (code) {
+          if (code) return code;
+          var cropCanvas = drawToCanvas(source, 1200, 0.65);
+          return detectOnCanvasPipeline(cropCanvas, detector, true);
+        })
+        .then(function (code) {
+          if (code || !detector) return code;
+          var rotSrc = drawToCanvas(source, 1400, 1);
+          var rotCanvas = rotSrc ? drawRotated90(rotSrc) : null;
+          return detectWithDetector(detector, rotCanvas);
+        })
+        .then(finish, function (err) {
+          loaded.cleanup();
+          throw err;
+        });
     });
   }
 
@@ -432,7 +621,7 @@
       return Math.round(srv);
     }
     var q = String(product.quantity || '').toLowerCase();
-    var match = q.match(/(\d+(?:[.,]\d+)?)\s*(г|гр|g|мл|ml)\b/);
+    var match = q.match(/(\d+(?:[.,]\d+)?)\s*(г|гр|g|мл|ml)(?=$|[^а-яёa-z0-9])/i);
     if (match) {
       var qVal = toFiniteNumber(match[1]);
       if (!isNaN(qVal) && qVal >= 15 && qVal <= 400) {
@@ -514,6 +703,7 @@
     return fetch(url, opts)
       .then(function (resp) {
         if (timer) clearTimeout(timer);
+        if (resp.status === 404) return { status: 0 };
         if (!resp.ok) throw new Error('http-' + resp.status);
         return resp.json();
       })
@@ -598,8 +788,10 @@
     normalizeCode: normalizeCode,
     isValidEAN13: isValidEAN13,
     isValidEAN8: isValidEAN8,
+    decodeGrayBand: decodeGrayBand,
     decodeFromCanvas: decodeFromCanvas,
     detectInSource: detectInSource,
+    detectInPhoto: detectInPhoto,
     lookupProduct: lookupProduct,
     calcPortion: calcPortion
   };
