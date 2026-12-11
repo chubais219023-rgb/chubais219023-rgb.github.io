@@ -2993,7 +2993,7 @@
           }
           barcodeScanning = true;
           barcodeBusy = false;
-          statusEl.textContent = 'Наведите на штрих-код (10–20 см) или нажмите 📸 для точного снимка (v10 · ZBar).';
+          statusEl.textContent = 'Наведите на штрих-код (10–20 см) или нажмите 📸 для точного снимка (v11 · ZBar).';
           scheduleNextBarcodeFrame();
         })
         .catch(function () {
@@ -3003,7 +3003,7 @@
         });
     }
 
-    function openBarcodeModal() {
+    function openBarcodeModal(autoStart) {
       stopBarcodeCamera();
       if (BARCODE && BARCODE.warmupScanner) BARCODE.warmupScanner();
       barcodeCurrentProduct = null;
@@ -3013,16 +3013,21 @@
       document.getElementById('barcode-result-box').hidden = true;
       document.getElementById('barcode-custom-form').hidden = true;
       document.getElementById('barcode-status').textContent =
-        'Наведите камеру на штрих-код или выберите «По фото» (сканер v10 · ZBar).';
+        'Наведите камеру на штрих-код или выберите «По фото» (сканер v11 · ZBar).';
       renderBarcodeRecentList();
       document.getElementById('barcode-modal').hidden = false;
+      if (autoStart !== false && location.protocol !== 'file:' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        startBarcodeCamera();
+      }
     }
 
-    document.getElementById('quick-barcode-food-btn').addEventListener('click', openBarcodeModal);
+    document.getElementById('quick-barcode-food-btn').addEventListener('click', function () {
+      openBarcodeModal(true);
+    });
 
     document.getElementById('extra-open-barcode-btn').addEventListener('click', function () {
       document.getElementById('extra-modal').hidden = true;
-      openBarcodeModal();
+      openBarcodeModal(true);
     });
 
     document.getElementById('barcode-start-btn').addEventListener('click', function () {
