@@ -2803,8 +2803,10 @@
       var sourceLabels = {
         local: 'Из памяти',
         ru_db: 'База РФ (офлайн)',
+        ru_db_est: 'База РФ · БЖУ по аналогу',
         roskachestvo: 'База Роскачества',
         roskachestvo_est: 'Роскачество · БЖУ по аналогу',
+        usda: 'Международная база',
         online_est: 'Из базы · БЖУ по аналогу'
       };
       document.getElementById('barcode-res-source').textContent = sourceLabels[source] || 'Из базы продуктов';
@@ -2876,7 +2878,7 @@
       BARCODE.lookupProduct(clean, state.barcodeCache).then(function (res) {
         document.getElementById('barcode-loading').hidden = true;
         if (res.status === 'ok' && res.product) {
-          if (res.source !== 'local' && res.source !== 'ru_db') {
+          if (res.source !== 'local' && res.source !== 'ru_db' && res.source !== 'ru_db_est') {
             res.product.updatedAt = Date.now();
             state.barcodeCache[res.product.code] = res.product;
             saveState();
@@ -2993,7 +2995,7 @@
           }
           barcodeScanning = true;
           barcodeBusy = false;
-          statusEl.textContent = 'Наведите на штрих-код (10–20 см) или нажмите 📸 для точного снимка (v11 · ZBar).';
+          statusEl.textContent = 'Наведите на штрих-код (10–20 см) или нажмите 📸 для точного снимка (v12 · ' + (BARCODE && BARCODE.getRuDbCount ? BARCODE.getRuDbCount() : 0) + ' офлайн).';
           scheduleNextBarcodeFrame();
         })
         .catch(function () {
@@ -3012,8 +3014,9 @@
       document.getElementById('barcode-loading').hidden = true;
       document.getElementById('barcode-result-box').hidden = true;
       document.getElementById('barcode-custom-form').hidden = true;
+      var ruCount = BARCODE && BARCODE.getRuDbCount ? BARCODE.getRuDbCount() : 0;
       document.getElementById('barcode-status').textContent =
-        'Наведите камеру на штрих-код или выберите «По фото» (сканер v11 · ZBar).';
+        'Наведите камеру на штрих-код или выберите «По фото» (сканер v12 · ' + ruCount + ' офлайн + 5 баз).';
       renderBarcodeRecentList();
       document.getElementById('barcode-modal').hidden = false;
       if (autoStart !== false && location.protocol !== 'file:' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -3273,7 +3276,76 @@
       listEl.hidden = false;
     });
 
+    document.getElementById('barcode-rsk-search-btn').addEventListener('click', function () {
+      if (!BARCODE || typeof BARCODE.searchRoskachestvoByName !== 'function') return;
+      var qInp = document.getElementById('barcode-quick-pick-input');
+      var nameInp = document.getElementById('barcode-custom-name');
+      var q = (qInp && qInp.value.trim()) || (nameInp && nameInp.value.trim()) || '';
+      if (q.length < 2) {
+        showToast('Введите хотя бы 2 буквы названия товара');
+        if (qInp) qInp.focus();
+        return;
+      }
+      var listEl = document.getElementById('barcode-quick-pick-list');
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = 'Ищем...';
+      BARCODE.searchRoskachestvoByName(q)
+        .then(function (items) {
+          btn.disabled = false;
+          btn.textContent = 'Найти в РФ';
+          listEl.innerHTML = '';
+          if (!items || items.length === 0) {
+            listEl.hidden = true;
+            showToast('В Роскачестве по этому запросу ничего не найдено');
+            return;
+          }
+          for (var i = 0; i < items.length; i++) {
+            var it = items[i];
+            var rowBtn = document.createElement('button');
+            rowBtn.type = 'button';
+            rowBtn.className = 'food-sugg-item';
+            rowBtn.setAttribute('data-rsk-id', it.id);
+            var sub = it.manufacturer ? it.manufacturer : 'Роскачество';
+            if (it.rating) sub += ' · ★ ' + it.rating;
+            rowBtn.innerHTML =
+              '<span>' + escapeHtml(it.title) + '</span>' +
+              '<small>' + escapeHtml(sub) + '</small>';
+            listEl.appendChild(rowBtn);
+          }
+          listEl.hidden = false;
+        })
+        .catch(function () {
+          btn.disabled = false;
+          btn.textContent = 'Найти в РФ';
+          showToast('Не удалось связаться с базой Роскачества');
+        });
+    });
+
     document.getElementById('barcode-quick-pick-list').addEventListener('click', function (e) {
+      var listEl = this;
+      var rskBtn = e.target.closest('[data-rsk-id]');
+      if (rskBtn && BARCODE && typeof BARCODE.fetchRoskachestvoById === 'function') {
+        var rskId = rskBtn.getAttribute('data-rsk-id');
+        listEl.hidden = true;
+        showToast('Загружаем карточку из Роскачества...');
+        BARCODE.fetchRoskachestvoById(rskId, barcodeCustomCode).then(function (prod) {
+          if (!prod) {
+            showToast('Не удалось загрузить карточку товара');
+            return;
+          }
+          document.getElementById('barcode-custom-name').value = prod.name || '';
+          document.getElementById('barcode-custom-kcal').value = prod.k || 0;
+          document.getElementById('barcode-custom-p').value = prod.p || 0;
+          document.getElementById('barcode-custom-f').value = prod.f || 0;
+          document.getElementById('barcode-custom-c').value = prod.c || 0;
+          document.getElementById('barcode-custom-grams').value = prod.defaultGrams || 100;
+          document.getElementById('barcode-quick-pick-input').value = prod.name || '';
+          showToast('БЖУ загружены из Роскачества — нажмите «Сохранить»');
+        });
+        return;
+      }
+
       var btn = e.target.closest('[data-quick-food-name]');
       if (!btn) return;
       var targetName = btn.getAttribute('data-quick-food-name');
@@ -3287,7 +3359,7 @@
           document.getElementById('barcode-custom-c').value = f.c;
           document.getElementById('barcode-custom-grams').value = f.portion || 100;
           document.getElementById('barcode-quick-pick-input').value = f.name;
-          this.hidden = true;
+          listEl.hidden = true;
           showToast('Данные подставлены — нажмите «Сохранить»');
           break;
         }

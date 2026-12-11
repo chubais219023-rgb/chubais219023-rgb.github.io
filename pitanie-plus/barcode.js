@@ -1137,6 +1137,151 @@
     });
   }
 
+  function getCodeVariants(code) {
+    var list = [code];
+    if (/^0\d{12}$/.test(code)) {
+      list.push(code.slice(1));
+    } else if (/^\d{12}$/.test(code)) {
+      list.push('0' + code);
+    }
+    return list;
+  }
+
+  function lookupBuiltinRuDb(code) {
+    var ruDb = global.BARCODE_RU_DB;
+    var variants = getCodeVariants(code);
+    for (var v = 0; v < variants.length; v++) {
+      var key = variants[v];
+      if (ruDb && Array.isArray(ruDb[key])) {
+        var row = ruDb[key];
+        var name = String(row[0] || '').trim() || ('Товар ' + code);
+        var brand = String(row[1] || '').trim();
+        var k = Math.max(0, Math.round(Number(row[2]) || 0));
+        var p = Math.round((Number(row[3]) || 0) * 10) / 10;
+        var f = Math.round((Number(row[4]) || 0) * 10) / 10;
+        var c = Math.round((Number(row[5]) || 0) * 10) / 10;
+        var defGrams = Number(row[6]) || 100;
+        var rating = Number(row[7]) > 0 ? Math.round(Number(row[7]) * 10) / 10 : null;
+        var estimated = false;
+
+        if (k === 0 && p === 0 && f === 0 && c === 0 && !isZeroCalorieDrinkName(name)) {
+          var est = matchFoodNutritionByName(name + ' ' + brand);
+          if (est) {
+            k = est.k;
+            p = est.p;
+            f = est.f;
+            c = est.c;
+            if (defGrams === 100 && est.defaultGrams) defGrams = est.defaultGrams;
+            estimated = true;
+          }
+        }
+
+        return {
+          status: 'ok',
+          source: estimated ? 'ru_db_est' : 'ru_db',
+          product: {
+            code: code,
+            name: name,
+            brand: brand,
+            k: k,
+            p: p,
+            f: f,
+            c: c,
+            defaultGrams: defGrams,
+            qualityRating: rating,
+            estimated: estimated,
+            updatedAt: Date.now()
+          }
+        };
+      }
+      if (BUILTIN_RU_BARCODES[key]) {
+        var built = BUILTIN_RU_BARCODES[key];
+        return {
+          status: 'ok',
+          source: 'ru_db',
+          product: {
+            code: code,
+            name: built.name,
+            brand: built.brand,
+            k: built.k,
+            p: built.p,
+            f: built.f,
+            c: built.c,
+            defaultGrams: built.defaultGrams || 100,
+            updatedAt: Date.now()
+          }
+        };
+      }
+    }
+    return null;
+  }
+
+  function extractRoskachestvoItem(item, code) {
+    var title = String(item.title || '').trim();
+    var brand = String(item.manufacturer || '').trim();
+    if (brand && title.toLowerCase().indexOf(brand.toLowerCase()) >= 0) {
+      brand = '';
+    }
+
+    var infoArr = Array.isArray(item.product_info) ? item.product_info : [];
+    var infoText = '';
+    var weightQty = '';
+    for (var i = 0; i < infoArr.length; i++) {
+      var row = infoArr[i] || {};
+      var rName = String(row.name || '');
+      var rInfo = String(row.info || '');
+      if (/вес|масса|объем|объём/i.test(rName)) {
+        weightQty = rInfo;
+      }
+      infoText += ' ' + rName + ' ' + rInfo;
+    }
+
+    var nutr = parseRoskachestvoNutrition(infoText) || parseRoskachestvoNutrition(item.description || '');
+    var estimated = false;
+    var defGrams = parseDefaultGrams({ quantity: weightQty });
+
+    if (!nutr) {
+      if (isZeroCalorieDrinkName(title)) {
+        nutr = { k: 0, p: 0, f: 0, c: 0 };
+      } else {
+        var est = matchFoodNutritionByName(title + ' ' + (item.category_name || ''));
+        if (est) {
+          nutr = { k: est.k, p: est.p, f: est.f, c: est.c };
+          if (defGrams === 100 && est.defaultGrams) {
+            defGrams = est.defaultGrams;
+          }
+          estimated = true;
+        } else {
+          nutr = { k: 0, p: 0, f: 0, c: 0 };
+          estimated = true;
+        }
+      }
+    }
+
+    var ratingNum = Number(item.total_rating);
+    var qualityRating = isFinite(ratingNum) && ratingNum > 0
+      ? Math.round(ratingNum * 10) / 10
+      : null;
+
+    return {
+      found: true,
+      estimated: estimated,
+      product: {
+        code: code || '',
+        name: title,
+        brand: brand,
+        k: nutr.k,
+        p: nutr.p,
+        f: nutr.f,
+        c: nutr.c,
+        defaultGrams: defGrams,
+        qualityRating: qualityRating,
+        estimated: estimated,
+        updatedAt: Date.now()
+      }
+    };
+  }
+
   function queryRoskachestvo(code) {
     var url = 'https://rskrf.ru/rest/1/search/barcode?barcode=' + encodeURIComponent(code);
     return fetchWithTimeout(url, 8000).then(function (data) {
@@ -1144,70 +1289,170 @@
       if (!item || Array.isArray(item) || !item.title) {
         return { found: false };
       }
+      return extractRoskachestvoItem(item, code);
+    });
+  }
 
-      var title = String(item.title || '').trim();
-      var brand = String(item.manufacturer || '').trim();
-      if (brand && title.toLowerCase().indexOf(brand.toLowerCase()) >= 0) {
-        brand = '';
-      }
-
-      var infoArr = Array.isArray(item.product_info) ? item.product_info : [];
-      var infoText = '';
-      var weightQty = '';
-      for (var i = 0; i < infoArr.length; i++) {
-        var row = infoArr[i] || {};
-        var rName = String(row.name || '');
-        var rInfo = String(row.info || '');
-        if (/вес|масса|объем|объём/i.test(rName)) {
-          weightQty = rInfo;
+  function searchRoskachestvoByName(query) {
+    var q = String(query || '').trim();
+    if (q.length < 2) return Promise.resolve([]);
+    var url = 'https://rskrf.ru/rest/1/search/product?query=' + encodeURIComponent(q);
+    return fetchWithTimeout(url, 8000)
+      .then(function (data) {
+        var arr = data && data.response && data.response.products;
+        if (!Array.isArray(arr)) return [];
+        var out = [];
+        for (var i = 0; i < arr.length && out.length < 8; i++) {
+          var it = arr[i];
+          if (!it || !it.id || !it.title) continue;
+          var rNum = Number(it.total_rating);
+          out.push({
+            id: String(it.id),
+            title: String(it.title).trim(),
+            manufacturer: String(it.manufacturer || '').trim(),
+            rating: isFinite(rNum) && rNum > 0 ? Math.round(rNum * 10) / 10 : null
+          });
         }
-        infoText += ' ' + rName + ' ' + rInfo;
+        return out;
+      })
+      .catch(function () {
+        return [];
+      });
+  }
+
+  function fetchRoskachestvoById(id, targetBarcode) {
+    if (!id) return Promise.resolve(null);
+    var url = 'https://rskrf.ru/rest/1/product/' + encodeURIComponent(String(id));
+    return fetchWithTimeout(url, 8000)
+      .then(function (data) {
+        var item = data && data.response;
+        if (!item || Array.isArray(item) || !item.title) return null;
+        return extractRoskachestvoItem(item, targetBarcode || '').product;
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  function queryUSDA(code) {
+    var variants = getCodeVariants(code);
+    var queryCode = variants[0];
+    var url = 'https://api.nal.usda.gov/fdc/v1/foods/search?api_key=DEMO_KEY&query=' +
+      encodeURIComponent(queryCode) + '&dataType=Branded&pageSize=3';
+    return fetchWithTimeout(url, 7000).then(function (data) {
+      var foods = data && data.foods;
+      if (!Array.isArray(foods) || foods.length === 0) {
+        return { found: false };
       }
-
-      var nutr = parseRoskachestvoNutrition(infoText) || parseRoskachestvoNutrition(item.description || '');
-      var estimated = false;
-      var defGrams = parseDefaultGrams({ quantity: weightQty });
-
-      if (!nutr) {
-        if (isZeroCalorieDrinkName(title)) {
-          nutr = { k: 0, p: 0, f: 0, c: 0 };
-        } else {
-          var est = matchFoodNutritionByName(title + ' ' + (item.category_name || ''));
-          if (est) {
-            nutr = { k: est.k, p: est.p, f: est.f, c: est.c };
-            if (defGrams === 100 && est.defaultGrams) {
-              defGrams = est.defaultGrams;
-            }
-            estimated = true;
-          } else {
-            nutr = { k: 0, p: 0, f: 0, c: 0 };
-            estimated = true;
-          }
+      var matchFood = null;
+      for (var i = 0; i < foods.length; i++) {
+        var gtin = normalizeCode(foods[i] && foods[i].gtinUpc);
+        if (gtin && variants.indexOf(gtin) >= 0) {
+          matchFood = foods[i];
+          break;
         }
       }
+      if (!matchFood) return { found: false };
 
-      var ratingNum = Number(item.total_rating);
-      var qualityRating = isFinite(ratingNum) && ratingNum > 0
-        ? Math.round(ratingNum * 10) / 10
-        : null;
+      var nutrients = Array.isArray(matchFood.foodNutrients) ? matchFood.foodNutrients : [];
+      var k = NaN;
+      var p = 0;
+      var f = 0;
+      var c = 0;
+      for (var n = 0; n < nutrients.length; n++) {
+        var nut = nutrients[n] || {};
+        var num = String(nut.nutrientNumber || '');
+        var val = toFiniteNumber(nut.value);
+        if (isNaN(val)) continue;
+        if (num === '208') k = val;
+        else if (num === '203') p = Math.round(val * 10) / 10;
+        else if (num === '204') f = Math.round(val * 10) / 10;
+        else if (num === '205') c = Math.round(val * 10) / 10;
+      }
+      if (isNaN(k)) k = p * 4 + f * 9 + c * 4;
+      k = Math.max(0, Math.round(k));
+
+      var defGrams = 100;
+      var srv = toFiniteNumber(matchFood.servingSize);
+      var srvUnit = String(matchFood.servingSizeUnit || '').toLowerCase();
+      if (!isNaN(srv) && (srvUnit === 'g' || srvUnit === 'ml' || srvUnit === 'г' || srvUnit === 'мл') && srv >= 10 && srv <= 500) {
+        defGrams = Math.round(srv);
+      }
+
+      var rawTitle = String(matchFood.description || '').trim();
+      var brand = String(matchFood.brandOwner || matchFood.brandName || '').trim();
+      var name = rawTitle || brand || ('Товар ' + code);
 
       return {
         found: true,
-        estimated: estimated,
+        estimated: false,
         product: {
           code: code,
-          name: title,
+          name: name,
           brand: brand,
-          k: nutr.k,
-          p: nutr.p,
-          f: nutr.f,
-          c: nutr.c,
+          k: k,
+          p: p,
+          f: f,
+          c: c,
           defaultGrams: defGrams,
-          qualityRating: qualityRating,
-          estimated: estimated,
+          estimated: false,
           updatedAt: Date.now()
         }
       };
+    });
+  }
+
+  function runParallelWave(tasks, stateTrack) {
+    return new Promise(function (resolve) {
+      var remaining = tasks.length;
+      if (remaining === 0) {
+        resolve(null);
+        return;
+      }
+      var candidates = new Array(tasks.length);
+      var finished = false;
+
+      function checkDone() {
+        if (finished) return;
+        for (var i = 0; i < candidates.length; i++) {
+          var cand = candidates[i];
+          if (cand && cand.status === 'ok' && cand.source.indexOf('_est') < 0) {
+            finished = true;
+            resolve(cand);
+            return;
+          }
+        }
+        if (remaining <= 0) {
+          for (var j = 0; j < candidates.length; j++) {
+            if (candidates[j] && candidates[j].status === 'ok') {
+              finished = true;
+              resolve(candidates[j]);
+              return;
+            }
+          }
+          finished = true;
+          resolve(null);
+        }
+      }
+
+      tasks.forEach(function (t, idx) {
+        t.run()
+          .then(function (res) {
+            stateTrack.anySuccess = true;
+            if (res && res.found && res.product) {
+              candidates[idx] = {
+                status: 'ok',
+                source: res.estimated ? t.srcEst : t.src,
+                product: res.product
+              };
+            }
+          })
+          .catch(function () {})
+          .then(function () {
+            remaining -= 1;
+            checkDone();
+          });
+      });
     });
   }
 
@@ -1225,34 +1470,18 @@
       });
     }
 
-    if (BUILTIN_RU_BARCODES[code]) {
-      var built = BUILTIN_RU_BARCODES[code];
-      return Promise.resolve({
-        status: 'ok',
-        source: 'ru_db',
-        product: {
-          code: built.code,
-          name: built.name,
-          brand: built.brand,
-          k: built.k,
-          p: built.p,
-          f: built.f,
-          c: built.c,
-          defaultGrams: built.defaultGrams || 100,
-          updatedAt: Date.now()
-        }
-      });
+    var builtRes = lookupBuiltinRuDb(code);
+    if (builtRes) {
+      return Promise.resolve(builtRes);
     }
 
     var stateTrack = { anySuccess: false };
-    var sources = [
+    var variants = getCodeVariants(code);
+    var altCode = variants.length > 1 ? variants[1] : code;
+
+    var wave1 = [
       {
         run: function () { return queryOpenFoodFacts('https://ru.openfoodfacts.org', code); },
-        src: 'online',
-        srcEst: 'online_est'
-      },
-      {
-        run: function () { return queryOpenFoodFacts('https://world.openfoodfacts.org', code); },
         src: 'online',
         srcEst: 'online_est'
       },
@@ -1260,37 +1489,42 @@
         run: function () { return queryRoskachestvo(code); },
         src: 'roskachestvo',
         srcEst: 'roskachestvo_est'
+      }
+    ];
+
+    var wave2 = [
+      {
+        run: function () { return queryOpenFoodFacts('https://world.openfoodfacts.org', code); },
+        src: 'online',
+        srcEst: 'online_est'
       },
       {
         run: function () { return queryOpenFoodFacts('https://world.openproductsfacts.org', code); },
         src: 'online',
         srcEst: 'online_est'
+      },
+      {
+        run: function () { return queryUSDA(code); },
+        src: 'usda',
+        srcEst: 'usda'
       }
     ];
 
-    function tryStep(idx) {
-      if (idx >= sources.length) {
-        return Promise.resolve({ status: 'not_found', code: code, offline: !stateTrack.anySuccess });
-      }
-      var s = sources[idx];
-      return s.run()
-        .then(function (res) {
-          stateTrack.anySuccess = true;
-          if (res && res.found && res.product) {
-            return {
-              status: 'ok',
-              source: res.estimated ? s.srcEst : s.src,
-              product: res.product
-            };
-          }
-          return tryStep(idx + 1);
-        })
-        .catch(function () {
-          return tryStep(idx + 1);
-        });
+    if (altCode !== code) {
+      wave2.push({
+        run: function () { return queryOpenFoodFacts('https://world.openfoodfacts.org', altCode); },
+        src: 'online',
+        srcEst: 'online_est'
+      });
     }
 
-    return tryStep(0);
+    return runParallelWave(wave1, stateTrack).then(function (w1Res) {
+      if (w1Res) return w1Res;
+      return runParallelWave(wave2, stateTrack).then(function (w2Res) {
+        if (w2Res) return w2Res;
+        return { status: 'not_found', code: code, offline: !stateTrack.anySuccess };
+      });
+    });
   }
 
   function calcPortion(product, grams) {
@@ -1321,8 +1555,13 @@
     hasZXing: function () {
       return Boolean(global.ZXing);
     },
+    getRuDbCount: function () {
+      return global.BARCODE_RU_DB ? Object.keys(global.BARCODE_RU_DB).length : 0;
+    },
     parseRoskachestvoNutrition: parseRoskachestvoNutrition,
     matchFoodNutritionByName: matchFoodNutritionByName,
+    searchRoskachestvoByName: searchRoskachestvoByName,
+    fetchRoskachestvoById: fetchRoskachestvoById,
     lookupProduct: lookupProduct,
     calcPortion: calcPortion
   };

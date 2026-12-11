@@ -951,7 +951,10 @@
           </p>
           <div class="field">
             <span>⚡ Быстро подобрать из базы продуктов</span>
-            <input type="search" id="barcode-quick-pick-input" class="input" placeholder="Начните вводить: творог, скитлс, сыр, молоко..." autocomplete="off">
+            <div class="barcode-manual-row">
+              <input type="search" id="barcode-quick-pick-input" class="input" placeholder="Например: творог, скитлс, сыр, молоко..." autocomplete="off">
+              <button type="button" class="btn btn-soft" id="barcode-rsk-search-btn">Найти в РФ</button>
+            </div>
             <div class="food-suggestions" id="barcode-quick-pick-list" hidden></div>
           </div>
           <label class="field">
@@ -1005,7 +1008,8 @@
   <script src="zbar-wasm.js"></script>
   <script src="quagga.min.js"></script>
   <script src="zxing.min.js"></script>
-  <script src="barcode.js?v=10"></script>
-  <script src="app.js?v=11"></script>
+  <script src="barcode_db.js?v=12"></script>
+  <script src="barcode.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
