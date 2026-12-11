@@ -2675,9 +2675,13 @@
     var barcodeBusy = false;
     var barcodeCurrentProduct = null;
     var barcodeCustomCode = '';
+    var barcodeZoomed = false;
+    var barcodeTorchOn = false;
 
     function stopBarcodeCamera() {
       barcodeScanning = false;
+      barcodeZoomed = false;
+      barcodeTorchOn = false;
       if (barcodeScanTimer) {
         clearTimeout(barcodeScanTimer);
         barcodeScanTimer = null;
@@ -2693,6 +2697,17 @@
       if (video) video.srcObject = null;
       var wrap = document.getElementById('barcode-camera-wrap');
       if (wrap) wrap.hidden = true;
+      var zoomBtn = document.getElementById('barcode-zoom-btn');
+      if (zoomBtn) {
+        zoomBtn.hidden = true;
+        zoomBtn.classList.remove('is-on');
+        zoomBtn.textContent = '🔍 2×';
+      }
+      var torchBtn = document.getElementById('barcode-torch-btn');
+      if (torchBtn) {
+        torchBtn.hidden = true;
+        torchBtn.classList.remove('is-on');
+      }
       var startBtn = document.getElementById('barcode-start-btn');
       if (startBtn) {
         startBtn.disabled = false;
@@ -2901,15 +2916,26 @@
 
       navigator.mediaDevices
         .getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
           audio: false
         })
         .then(function (stream) {
           barcodeStream = stream;
+          var zoomBtn = document.getElementById('barcode-zoom-btn');
+          var torchBtn = document.getElementById('barcode-torch-btn');
           try {
             var vTrack = stream.getVideoTracks && stream.getVideoTracks()[0];
-            if (vTrack && typeof vTrack.applyConstraints === 'function') {
-              vTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {});
+            if (vTrack) {
+              if (typeof vTrack.applyConstraints === 'function') {
+                vTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {});
+              }
+              var caps = typeof vTrack.getCapabilities === 'function' ? vTrack.getCapabilities() : null;
+              if (caps && caps.zoom && Number(caps.zoom.max) >= 1.5 && zoomBtn) {
+                zoomBtn.hidden = false;
+              }
+              if (caps && caps.torch && torchBtn) {
+                torchBtn.hidden = false;
+              }
             }
           } catch (e) {}
           var video = document.getElementById('barcode-video');
@@ -2923,7 +2949,7 @@
           }
           barcodeScanning = true;
           barcodeBusy = false;
-          statusEl.textContent = 'Держите штрих-код в рамке на расстоянии 10–20 см.';
+          statusEl.textContent = 'Держите штрих-код в рамке на расстоянии 10–20 см (сканер v8).';
           scheduleNextBarcodeFrame();
         })
         .catch(function () {
@@ -2942,7 +2968,7 @@
       document.getElementById('barcode-result-box').hidden = true;
       document.getElementById('barcode-custom-form').hidden = true;
       document.getElementById('barcode-status').textContent =
-        'Наведите камеру на штрих-код упаковки или введите цифры вручную.';
+        'Наведите камеру на штрих-код или выберите «По фото» (сканер v8).';
       renderBarcodeRecentList();
       document.getElementById('barcode-modal').hidden = false;
     }
@@ -2958,6 +2984,36 @@
     document.getElementById('barcode-stop-btn').addEventListener('click', function () {
       stopBarcodeCamera();
       document.getElementById('barcode-status').textContent = 'Камера остановлена. Можно ввести код вручную.';
+    });
+    document.getElementById('barcode-zoom-btn').addEventListener('click', function () {
+      var vTrack = barcodeStream && barcodeStream.getVideoTracks && barcodeStream.getVideoTracks()[0];
+      if (!vTrack || typeof vTrack.applyConstraints !== 'function') return;
+      var caps = typeof vTrack.getCapabilities === 'function' ? vTrack.getCapabilities() : null;
+      if (!caps || !caps.zoom) return;
+      barcodeZoomed = !barcodeZoomed;
+      var targetZoom = barcodeZoomed
+        ? Math.min(2, Number(caps.zoom.max) || 2)
+        : Math.max(1, Number(caps.zoom.min) || 1);
+      var btn = this;
+      vTrack.applyConstraints({ advanced: [{ zoom: targetZoom }] })
+        .then(function () {
+          btn.classList.toggle('is-on', barcodeZoomed);
+          btn.textContent = barcodeZoomed ? '🔍 1×' : '🔍 2×';
+        })
+        .catch(function () {});
+    });
+    document.getElementById('barcode-torch-btn').addEventListener('click', function () {
+      var vTrack = barcodeStream && barcodeStream.getVideoTracks && barcodeStream.getVideoTracks()[0];
+      if (!vTrack || typeof vTrack.applyConstraints !== 'function') return;
+      barcodeTorchOn = !barcodeTorchOn;
+      var btn = this;
+      vTrack.applyConstraints({ advanced: [{ torch: barcodeTorchOn }] })
+        .then(function () {
+          btn.classList.toggle('is-on', barcodeTorchOn);
+        })
+        .catch(function () {
+          barcodeTorchOn = !barcodeTorchOn;
+        });
     });
 
     document.getElementById('barcode-photo-input').addEventListener('change', function () {

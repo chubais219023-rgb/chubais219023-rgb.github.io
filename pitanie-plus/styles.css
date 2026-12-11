@@ -1881,6 +1881,27 @@ textarea.input {
   50% { transform: translateY(28px); opacity: 1; }
 }
 
+.barcode-cam-controls {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+}
+
+.barcode-ctrl-btn {
+  background: rgba(255, 255, 255, 0.92);
+  color: #16241d;
+  border-color: rgba(255, 255, 255, 0.6);
+  min-width: 40px;
+}
+
+.barcode-ctrl-btn.is-on {
+  background: #2563EB;
+  color: #FFFFFF;
+  border-color: #2563EB;
+}
+
 .barcode-stop-btn {
   position: absolute;
   bottom: 10px;

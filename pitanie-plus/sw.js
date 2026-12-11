@@ -1,17 +1,18 @@
-var CACHE_NAME = 'plan-pitaniya-plus-v7';
+var CACHE_NAME = 'plan-pitaniya-plus-v8';
 var ASSETS = [
   './',
   './index.html',
   './privacy.html',
-  './styles.css?v=7',
+  './styles.css?v=8',
   './data.js',
   './programs.js',
   './programs_plus.js',
   './programs_medical.js',
   './foods.js',
   './voice.js',
-  './barcode.js?v=7',
-  './app.js?v=7',
+  './zxing.min.js',
+  './barcode.js?v=8',
+  './app.js?v=8',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',

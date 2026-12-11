@@ -5,6 +5,9 @@
   var cachedDetector = null;
   var detectorChecked = false;
   var hiddenCanvas = null;
+  var zxingReader = null;
+  var zxingChecked = false;
+  var frameCounter = 0;
 
   // Ширины полос (сумма каждой цифры = 7) для L, G и R таблиц EAN
   var L_PATTERNS = [
@@ -504,35 +507,110 @@
       });
   }
 
+  function getZXingReader() {
+    if (zxingChecked) return zxingReader;
+    zxingChecked = true;
+    var ZX = global.ZXing;
+    if (!ZX || !ZX.MultiFormatReader || !ZX.DecodeHintType || !ZX.BarcodeFormat) {
+      return null;
+    }
+    try {
+      var hints = new Map();
+      var formats = [
+        ZX.BarcodeFormat.EAN_13,
+        ZX.BarcodeFormat.EAN_8,
+        ZX.BarcodeFormat.UPC_A,
+        ZX.BarcodeFormat.UPC_E,
+        ZX.BarcodeFormat.CODE_128,
+        ZX.BarcodeFormat.ITF
+      ].filter(Boolean);
+      if (formats.length > 0) {
+        hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, formats);
+      }
+      hints.set(ZX.DecodeHintType.TRY_HARDER, true);
+      var reader = new ZX.MultiFormatReader();
+      reader.setHints(hints);
+      zxingReader = reader;
+    } catch (e) {
+      zxingReader = null;
+    }
+    return zxingReader;
+  }
+
+  function decodeCanvasWithZXing(canvas, tryInverted) {
+    if (!canvas) return null;
+    var ZX = global.ZXing;
+    var reader = getZXingReader();
+    if (!ZX || !reader || !ZX.HTMLCanvasElementLuminanceSource || !ZX.BinaryBitmap) {
+      return null;
+    }
+    try {
+      var lum = new ZX.HTMLCanvasElementLuminanceSource(canvas, false);
+      if (ZX.HybridBinarizer) {
+        try {
+          var resH = reader.decodeWithState(new ZX.BinaryBitmap(new ZX.HybridBinarizer(lum)));
+          var codeH = normalizeCode(resH && resH.getText ? resH.getText() : '');
+          if (codeH) return codeH;
+        } catch (e1) {}
+      }
+      if (ZX.GlobalHistogramBinarizer) {
+        try {
+          var resG = reader.decodeWithState(new ZX.BinaryBitmap(new ZX.GlobalHistogramBinarizer(lum)));
+          var codeG = normalizeCode(resG && resG.getText ? resG.getText() : '');
+          if (codeG) return codeG;
+        } catch (e2) {}
+      }
+      if (tryInverted && ZX.InvertedLuminanceSource && ZX.HybridBinarizer) {
+        try {
+          var inv = new ZX.InvertedLuminanceSource(lum);
+          var resI = reader.decodeWithState(new ZX.BinaryBitmap(new ZX.HybridBinarizer(inv)));
+          var codeI = normalizeCode(resI && resI.getText ? resI.getText() : '');
+          if (codeI) return codeI;
+        } catch (e3) {}
+      }
+    } catch (eOuter) {}
+    return null;
+  }
+
   function detectOnCanvasPipeline(canvas, detector, isPhoto) {
     if (!canvas) return Promise.resolve(null);
     return detectWithDetector(detector, canvas).then(function (nativeCode) {
       if (nativeCode) return nativeCode;
+      var zxCode = decodeCanvasWithZXing(canvas, Boolean(isPhoto));
+      if (zxCode) return zxCode;
       return decodeFromCanvas(canvas, isPhoto);
     });
   }
 
-  function detectFallbackOnSource(source) {
-    try {
-      var canvas = drawToCanvas(source, 960, 1);
-      if (!canvas) return null;
-      return decodeFromCanvas(canvas, false);
-    } catch (e) {
-      return null;
-    }
-  }
-
   function detectInSource(source) {
     if (!source) return Promise.resolve(null);
+    frameCounter += 1;
+    var count = frameCounter;
 
     return getNativeDetector().then(function (detector) {
-      if (detector) {
-        return detectWithDetector(detector, source).then(function (code) {
-          if (code) return code;
-          return detectFallbackOnSource(source);
+      return detectWithDetector(detector, source).then(function (nativeCode) {
+        if (nativeCode) return nativeCode;
+
+        var cropCanvas = drawToCanvas(source, 1100, 0.72);
+        return detectOnCanvasPipeline(cropCanvas, detector, false).then(function (cropCode) {
+          if (cropCode) return cropCode;
+
+          if (count % 2 === 0) {
+            var fullCanvas = drawToCanvas(source, 1100, 1);
+            var fullZx = decodeCanvasWithZXing(fullCanvas, false);
+            if (fullZx) return fullZx;
+          }
+
+          if (count % 3 === 0) {
+            var rotBase = drawToCanvas(source, 1000, 0.72);
+            var rotCanvas = rotBase ? drawRotated90(rotBase) : null;
+            var rotZx = decodeCanvasWithZXing(rotCanvas, false);
+            if (rotZx) return rotZx;
+          }
+
+          return null;
         });
-      }
-      return detectFallbackOnSource(source);
+      });
     });
   }
 
@@ -597,10 +675,16 @@
           return detectOnCanvasPipeline(cropCanvas, detector, true);
         })
         .then(function (code) {
-          if (code || !detector) return code;
+          if (code) return code;
           var rotSrc = drawToCanvas(source, 1400, 1);
           var rotCanvas = rotSrc ? drawRotated90(rotSrc) : null;
-          return detectWithDetector(detector, rotCanvas);
+          return detectOnCanvasPipeline(rotCanvas, detector, true);
+        })
+        .then(function (code) {
+          if (code) return code;
+          var rotCropSrc = drawToCanvas(source, 1000, 0.65);
+          var rotCropCanvas = rotCropSrc ? drawRotated90(rotCropSrc) : null;
+          return decodeCanvasWithZXing(rotCropCanvas, true);
         })
         .then(finish, function (err) {
           loaded.cleanup();
@@ -792,6 +876,9 @@
     decodeFromCanvas: decodeFromCanvas,
     detectInSource: detectInSource,
     detectInPhoto: detectInPhoto,
+    hasZXing: function () {
+      return Boolean(global.ZXing);
+    },
     lookupProduct: lookupProduct,
     calcPortion: calcPortion
   };
