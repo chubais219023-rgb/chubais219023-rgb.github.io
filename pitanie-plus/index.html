@@ -864,8 +864,10 @@
             <div class="barcode-aim-line"></div>
           </div>
           <div class="barcode-cam-controls">
+            <button type="button" class="btn btn-outline btn-sm barcode-ctrl-btn" id="barcode-snap-btn" title="Снять и распознать">📸</button>
             <button type="button" class="btn btn-outline btn-sm barcode-ctrl-btn" id="barcode-zoom-btn" hidden>🔍 2×</button>
             <button type="button" class="btn btn-outline btn-sm barcode-ctrl-btn" id="barcode-torch-btn" hidden>🔦</button>
+            <button type="button" class="btn btn-outline btn-sm barcode-ctrl-btn" id="barcode-switch-cam-btn" hidden title="Другой объектив">🔄</button>
           </div>
           <button type="button" class="btn btn-outline btn-sm barcode-stop-btn" id="barcode-stop-btn">
             Остановить камеру
@@ -1000,8 +1002,10 @@
   <script src="programs_medical.js"></script>
   <script src="foods.js?v=9"></script>
   <script src="voice.js"></script>
+  <script src="zbar-wasm.js"></script>
+  <script src="quagga.min.js"></script>
   <script src="zxing.min.js"></script>
-  <script src="barcode.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="barcode.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

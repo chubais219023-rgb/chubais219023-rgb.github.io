@@ -1,4 +1,4 @@
-var CACHE_NAME = 'plan-pitaniya-plus-v9';
+var CACHE_NAME = 'plan-pitaniya-plus-v10';
 var ASSETS = [
   './',
   './index.html',
@@ -10,9 +10,12 @@ var ASSETS = [
   './programs_medical.js',
   './foods.js?v=9',
   './voice.js',
+  './zbar-wasm.js',
+  './zbar.wasm',
+  './quagga.min.js',
   './zxing.min.js',
-  './barcode.js?v=9',
-  './app.js?v=9',
+  './barcode.js?v=10',
+  './app.js?v=10',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',

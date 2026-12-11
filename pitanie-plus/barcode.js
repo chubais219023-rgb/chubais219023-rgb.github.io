@@ -2,11 +2,11 @@
   'use strict';
 
   var DETECT_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
-  var cachedDetector = null;
-  var detectorChecked = false;
+  var detectorPromise = null;
   var hiddenCanvas = null;
   var zxingReader = null;
   var zxingChecked = false;
+  var zbarConfigured = false;
   var frameCounter = 0;
 
   // Ширины полос (сумма каждой цифры = 7) для L, G и R таблиц EAN
@@ -414,37 +414,38 @@
   }
 
   function getNativeDetector() {
-    if (detectorChecked) return Promise.resolve(cachedDetector);
-    detectorChecked = true;
-    if (!global.BarcodeDetector) return Promise.resolve(null);
+    if (detectorPromise) return detectorPromise;
+    if (!global.BarcodeDetector) {
+      detectorPromise = Promise.resolve(null);
+      return detectorPromise;
+    }
 
     if (typeof global.BarcodeDetector.getSupportedFormats === 'function') {
-      return global.BarcodeDetector.getSupportedFormats()
+      detectorPromise = global.BarcodeDetector.getSupportedFormats()
         .then(function (supported) {
           var formats = DETECT_FORMATS.filter(function (f) {
             return supported.indexOf(f) >= 0;
           });
-          cachedDetector = new global.BarcodeDetector({
+          return new global.BarcodeDetector({
             formats: formats.length > 0 ? formats : undefined
           });
-          return cachedDetector;
         })
         .catch(function () {
           try {
-            cachedDetector = new global.BarcodeDetector({ formats: DETECT_FORMATS });
+            return new global.BarcodeDetector({ formats: DETECT_FORMATS });
           } catch (e) {
-            cachedDetector = null;
+            return null;
           }
-          return cachedDetector;
         });
+      return detectorPromise;
     }
 
     try {
-      cachedDetector = new global.BarcodeDetector({ formats: DETECT_FORMATS });
+      detectorPromise = Promise.resolve(new global.BarcodeDetector({ formats: DETECT_FORMATS }));
     } catch (e) {
-      cachedDetector = null;
+      detectorPromise = Promise.resolve(null);
     }
-    return Promise.resolve(cachedDetector);
+    return detectorPromise;
   }
 
   function drawToCanvas(source, maxDim, cropRatio) {
@@ -572,13 +573,155 @@
     return null;
   }
 
+  function ensureZBarConfig() {
+    var zb = global.zbarWasm;
+    if (!zb || zbarConfigured) return;
+    zbarConfigured = true;
+    if (typeof zb.setModuleArgs === 'function') {
+      try {
+        zb.setModuleArgs({
+          locateFile: function (file) {
+            if (file && file.indexOf('.wasm') >= 0) return './zbar.wasm';
+            return './' + (file || 'zbar.wasm');
+          }
+        });
+      } catch (e) {}
+    }
+  }
+
+  function warmupScanner() {
+    ensureZBarConfig();
+    var zb = global.zbarWasm;
+    if (zb && typeof zb.getInstance === 'function') {
+      try {
+        zb.getInstance().catch(function () {});
+      } catch (e) {}
+    }
+    getNativeDetector().catch(function () {});
+  }
+
+  function decodeCanvasWithZBar(canvas) {
+    var zb = global.zbarWasm;
+    if (!zb || typeof zb.scanImageData !== 'function' || !canvas) {
+      return Promise.resolve(null);
+    }
+    ensureZBarConfig();
+    try {
+      var ctx = canvas.getContext('2d');
+      if (!ctx) return Promise.resolve(null);
+      var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return zb.scanImageData(imgData)
+        .then(function (symbols) {
+          if (Array.isArray(symbols)) {
+            for (var i = 0; i < symbols.length; i++) {
+              var raw = symbols[i] && typeof symbols[i].decode === 'function' ? symbols[i].decode() : '';
+              var clean = normalizeCode(raw);
+              if (clean) return clean;
+            }
+          }
+          return null;
+        })
+        .catch(function () {
+          return null;
+        });
+    } catch (e) {
+      return Promise.resolve(null);
+    }
+  }
+
+  function boostCanvasContrast(srcCanvas) {
+    if (!srcCanvas) return null;
+    var w = srcCanvas.width;
+    var h = srcCanvas.height;
+    var sCtx = srcCanvas.getContext('2d');
+    if (!sCtx || w < 20 || h < 20) return null;
+
+    var out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    var oCtx = out.getContext('2d');
+    if (!oCtx) return null;
+
+    var imgData = sCtx.getImageData(0, 0, w, h);
+    var d = imgData.data;
+    var hist = new Array(256);
+    for (var z = 0; z < 256; z++) hist[z] = 0;
+
+    var totalPx = w * h;
+    for (var i = 0; i < d.length; i += 4) {
+      var lum = Math.round(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114);
+      hist[lum] += 1;
+    }
+
+    var lowCut = Math.floor(totalPx * 0.05);
+    var highCut = Math.floor(totalPx * 0.95);
+    var cum = 0;
+    var minL = 0;
+    var maxL = 255;
+    var foundMin = false;
+    for (var g = 0; g < 256; g++) {
+      cum += hist[g];
+      if (!foundMin && cum >= lowCut) {
+        minL = g;
+        foundMin = true;
+      }
+      if (cum >= highCut) {
+        maxL = g;
+        break;
+      }
+    }
+    var span = Math.max(24, maxL - minL);
+    for (var j = 0; j < d.length; j += 4) {
+      var luma = d[j] * 0.299 + d[j + 1] * 0.587 + d[j + 2] * 0.114;
+      var stretched = Math.max(0, Math.min(255, Math.round(((luma - minL) * 255) / span)));
+      d[j] = stretched;
+      d[j + 1] = stretched;
+      d[j + 2] = stretched;
+    }
+    oCtx.putImageData(imgData, 0, 0);
+    return out;
+  }
+
+  function decodeCanvasWithQuagga(canvas, patchSize) {
+    var Q = global.Quagga;
+    if (!Q || typeof Q.decodeSingle !== 'function' || !canvas) {
+      return Promise.resolve(null);
+    }
+    return new Promise(function (resolve) {
+      try {
+        var maxDim = Math.min(1200, Math.max(canvas.width, canvas.height));
+        Q.decodeSingle(
+          {
+            src: canvas.toDataURL('image/jpeg', 0.92),
+            numOfWorkers: 0,
+            locate: true,
+            inputStream: { size: maxDim },
+            locator: { patchSize: patchSize || 'medium', halfSample: true },
+            decoder: {
+              readers: ['ean_reader', 'ean_8_reader', 'upc_reader', 'upc_e_reader', 'code_128_reader']
+            }
+          },
+          function (res) {
+            var code = normalizeCode(res && res.codeResult && res.codeResult.code);
+            resolve(code || null);
+          }
+        );
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
   function detectOnCanvasPipeline(canvas, detector, isPhoto) {
     if (!canvas) return Promise.resolve(null);
     return detectWithDetector(detector, canvas).then(function (nativeCode) {
       if (nativeCode) return nativeCode;
-      var zxCode = decodeCanvasWithZXing(canvas, Boolean(isPhoto));
-      if (zxCode) return zxCode;
-      return decodeFromCanvas(canvas, isPhoto);
+      return decodeCanvasWithZBar(canvas).then(function (zbCode) {
+        if (zbCode) return zbCode;
+        var zxCode = decodeCanvasWithZXing(canvas, Boolean(isPhoto));
+        if (zxCode) return zxCode;
+        return decodeFromCanvas(canvas, isPhoto);
+      });
     });
   }
 
@@ -591,26 +734,64 @@
       return detectWithDetector(detector, source).then(function (nativeCode) {
         if (nativeCode) return nativeCode;
 
-        var cropCanvas = drawToCanvas(source, 1100, 0.72);
-        return detectOnCanvasPipeline(cropCanvas, detector, false).then(function (cropCode) {
-          if (cropCode) return cropCode;
+        var cropCanvas = drawToCanvas(source, 960, 0.78);
+        return decodeCanvasWithZBar(cropCanvas).then(function (zbCropCode) {
+          if (zbCropCode) return zbCropCode;
 
-          if (count % 2 === 0) {
-            var fullCanvas = drawToCanvas(source, 1100, 1);
-            var fullZx = decodeCanvasWithZXing(fullCanvas, false);
-            if (fullZx) return fullZx;
-          }
+          var step2 = (count % 2 === 0)
+            ? decodeCanvasWithZBar(drawToCanvas(source, 1024, 1))
+            : Promise.resolve(null);
 
-          if (count % 3 === 0) {
-            var rotBase = drawToCanvas(source, 1000, 0.72);
-            var rotCanvas = rotBase ? drawRotated90(rotBase) : null;
-            var rotZx = decodeCanvasWithZXing(rotCanvas, false);
-            if (rotZx) return rotZx;
-          }
+          return step2.then(function (zbFullCode) {
+            if (zbFullCode) return zbFullCode;
 
-          return null;
+            if (count % 3 === 0) {
+              var cropRes = drawToCanvas(source, 960, 0.78);
+              var zxCode = decodeCanvasWithZXing(cropRes, false);
+              if (zxCode) return zxCode;
+              var jsCode = cropRes ? decodeFromCanvas(cropRes, false) : null;
+              if (jsCode) return jsCode;
+            }
+            return null;
+          });
         });
       });
+    });
+  }
+
+  function detectInSnapshot(source) {
+    if (!source) return Promise.resolve(null);
+
+    return getNativeDetector().then(function (detector) {
+      var fullCanvas = drawToCanvas(source, 1400, 1);
+      return decodeCanvasWithZBar(fullCanvas)
+        .then(function (code) {
+          if (code) return code;
+          var cropCanvas = drawToCanvas(source, 1100, 0.68);
+          return decodeCanvasWithZBar(cropCanvas);
+        })
+        .then(function (code) {
+          if (code) return code;
+          var cropBase = drawToCanvas(source, 1100, 0.68);
+          var boosted = boostCanvasContrast(cropBase);
+          return decodeCanvasWithZBar(boosted);
+        })
+        .then(function (code) {
+          if (code) return code;
+          var qCanvas = drawToCanvas(source, 1200, 0.78);
+          return decodeCanvasWithQuagga(qCanvas, 'medium');
+        })
+        .then(function (code) {
+          if (code) return code;
+          var cropFinal = drawToCanvas(source, 1200, 0.72);
+          return detectOnCanvasPipeline(cropFinal, detector, true);
+        })
+        .then(function (code) {
+          if (code) return code;
+          var rotBase = drawToCanvas(source, 1100, 0.72);
+          var rotCanvas = rotBase ? drawRotated90(rotBase) : null;
+          return decodeCanvasWithZXing(rotCanvas, true);
+        });
     });
   }
 
@@ -668,11 +849,37 @@
       }
 
       var fullCanvas = drawToCanvas(source, 1600, 1);
-      return detectOnCanvasPipeline(fullCanvas, detector, true)
+      return decodeCanvasWithZBar(fullCanvas)
         .then(function (code) {
           if (code) return code;
           var cropCanvas = drawToCanvas(source, 1200, 0.65);
-          return detectOnCanvasPipeline(cropCanvas, detector, true);
+          return decodeCanvasWithZBar(cropCanvas);
+        })
+        .then(function (code) {
+          if (code) return code;
+          var cropForBoost = drawToCanvas(source, 1200, 0.65);
+          var boosted = boostCanvasContrast(cropForBoost);
+          return decodeCanvasWithZBar(boosted);
+        })
+        .then(function (code) {
+          if (code) return code;
+          var qCanvas = drawToCanvas(source, 1200, 1);
+          return decodeCanvasWithQuagga(qCanvas, 'medium');
+        })
+        .then(function (code) {
+          if (code) return code;
+          var qCrop = drawToCanvas(source, 1100, 0.7);
+          return decodeCanvasWithQuagga(qCrop, 'large');
+        })
+        .then(function (code) {
+          if (code) return code;
+          var fullCanvas2 = drawToCanvas(source, 1500, 1);
+          return detectOnCanvasPipeline(fullCanvas2, detector, true);
+        })
+        .then(function (code) {
+          if (code) return code;
+          var cropCanvas2 = drawToCanvas(source, 1200, 0.65);
+          return detectOnCanvasPipeline(cropCanvas2, detector, true);
         })
         .then(function (code) {
           if (code) return code;
@@ -1104,8 +1311,13 @@
     isValidEAN8: isValidEAN8,
     decodeGrayBand: decodeGrayBand,
     decodeFromCanvas: decodeFromCanvas,
+    warmupScanner: warmupScanner,
     detectInSource: detectInSource,
+    detectInSnapshot: detectInSnapshot,
     detectInPhoto: detectInPhoto,
+    hasZBar: function () {
+      return Boolean(global.zbarWasm);
+    },
     hasZXing: function () {
       return Boolean(global.ZXing);
     },
