@@ -1,17 +1,17 @@
-var CACHE_NAME = 'plan-pitaniya-plus-v6';
+var CACHE_NAME = 'plan-pitaniya-plus-v7';
 var ASSETS = [
   './',
   './index.html',
   './privacy.html',
-  './styles.css',
+  './styles.css?v=7',
   './data.js',
   './programs.js',
   './programs_plus.js',
   './programs_medical.js',
   './foods.js',
   './voice.js',
-  './barcode.js',
-  './app.js',
+  './barcode.js?v=7',
+  './app.js?v=7',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',
@@ -48,28 +48,18 @@ self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
   if (event.request.url.indexOf(self.location.origin) !== 0) return;
   event.respondWith(
-    caches.match(event.request).then(function (cached) {
-      if (cached) {
-        fetch(event.request)
-          .then(function (fresh) {
-            if (fresh && fresh.ok) {
-              caches.open(CACHE_NAME).then(function (cache) {
-                cache.put(event.request, fresh);
-              });
-            }
-          })
-          .catch(function () {});
-        return cached;
-      }
-      return fetch(event.request).then(function (response) {
-        if (response && response.ok && event.request.url.indexOf(self.location.origin) === 0) {
+    fetch(event.request, { cache: 'no-cache' })
+      .then(function (response) {
+        if (response && response.ok) {
           var copy = response.clone();
           caches.open(CACHE_NAME).then(function (cache) {
             cache.put(event.request, copy);
           });
         }
         return response;
-      });
-    })
+      })
+      .catch(function () {
+        return caches.match(event.request);
+      })
   );
 });
