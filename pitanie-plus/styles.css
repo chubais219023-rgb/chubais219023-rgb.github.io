@@ -1902,6 +1902,15 @@ textarea.input {
   cursor: pointer;
 }
 
+.sr-file-input {
+  position: fixed;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .barcode-status {
   margin: 8px 0 10px;
   line-height: 1.38;
