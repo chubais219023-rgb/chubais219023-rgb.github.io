@@ -715,6 +715,108 @@
     return 100;
   }
 
+  // Проверенные штрих-коды популярных товаров (доступны сразу без интернета)
+  var BUILTIN_RU_BARCODES = {
+    '4600605029312': { code: '4600605029312', name: 'Творог Простоквашино 5%', brand: 'Простоквашино', k: 117, p: 15, f: 5, c: 3, defaultGrams: 200 },
+    '4600605029343': { code: '4600605029343', name: 'Творог Простоквашино 2%', brand: 'Простоквашино', k: 99, p: 18, f: 2, c: 3.3, defaultGrams: 200 },
+    '4690228010347': { code: '4690228010347', name: 'Молоко отборное', brand: 'Домик в деревне', k: 67, p: 3, f: 4, c: 4.7, defaultGrams: 250 },
+    '4810268028847': { code: '4810268028847', name: 'Творог рассыпчатый 5%', brand: 'Савушкин', k: 120, p: 16, f: 5, c: 2.7, defaultGrams: 180 },
+    '4810268016806': { code: '4810268016806', name: 'Творог мягкий Нежный 0,1%', brand: 'Савушкин', k: 45, p: 8, f: 0.1, c: 3, defaultGrams: 125 },
+    '4607004890215': { code: '4607004890215', name: 'Сыр плавленый', brand: 'Hochland', k: 196, p: 11, f: 13.8, c: 7, defaultGrams: 50 },
+    '5449000000996': { code: '5449000000996', name: 'Coca-Cola Классическая', brand: 'Coca-Cola', k: 44, p: 0, f: 0, c: 10.9, defaultGrams: 330 },
+    '5449000054227': { code: '5449000054227', name: 'Coca-Cola Original 1 л', brand: 'Coca-Cola', k: 42, p: 0, f: 0, c: 10.6, defaultGrams: 250 },
+    '5449000131805': { code: '5449000131805', name: 'Coca-Cola без сахара', brand: 'Coca-Cola', k: 0, p: 0, f: 0, c: 0, defaultGrams: 330 }
+  };
+
+  function isZeroCalorieDrinkName(nameStr) {
+    var s = String(nameStr || '').toLowerCase();
+    return /(?:^|[^а-яёa-z0-9])(?:вода|water|чай|tea|кофе|coffee|без\s+сахара|zero|sans\s+sucre|лайт|light)(?=$|[^а-яёa-z0-9])/i.test(s);
+  }
+
+  function tokenizeFoodText(str) {
+    var norm = String(str || '').toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9%]+/g, ' ').trim();
+    if (!norm) return [];
+    var parts = norm.split(/\s+/);
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].length >= 2) out.push(parts[i]);
+    }
+    return out;
+  }
+
+  function matchFoodNutritionByName(nameStr) {
+    var list = global.NUTRITION_FOODS;
+    if (!Array.isArray(list) || list.length === 0) return null;
+    var queryTokens = tokenizeFoodText(nameStr);
+    if (queryTokens.length === 0) return null;
+
+    var best = null;
+    var bestScore = 0;
+
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      var itemText = (item.name || '') + ' ' + (item.tags || '');
+      var itemTokens = tokenizeFoodText(itemText);
+      var score = 0;
+      for (var q = 0; q < queryTokens.length; q++) {
+        var qt = queryTokens[q];
+        if (qt.length < 3 && qt.indexOf('%') < 0) continue;
+        for (var it = 0; it < itemTokens.length; it++) {
+          var cand = itemTokens[it];
+          if (qt === cand) {
+            score += (qt.length >= 5 ? 12 : 8);
+            break;
+          } else if (qt.length >= 4 && cand.length >= 4 && (cand.indexOf(qt) === 0 || qt.indexOf(cand) === 0)) {
+            score += 6;
+            break;
+          }
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = item;
+      }
+    }
+
+    if (!best || bestScore < 8) return null;
+    return {
+      k: Math.max(0, Math.round(Number(best.k) || 0)),
+      p: Math.round((Number(best.p) || 0) * 10) / 10,
+      f: Math.round((Number(best.f) || 0) * 10) / 10,
+      c: Math.round((Number(best.c) || 0) * 10) / 10,
+      defaultGrams: Number(best.portion) || 100
+    };
+  }
+
+  function parseRoskachestvoNutrition(text) {
+    var str = String(text || '').replace(/\u00a0/g, ' ');
+    if (!str) return null;
+
+    var mK = str.match(/(\d+(?:[.,]\d+)?)\s*ккал(?=$|[^а-яёa-z0-9])/i);
+    var mP = str.match(/белк[аоив]*[^0-9]{0,12}(\d+(?:[.,]\d+)?)/i);
+    var mF = str.match(/жир[аоыв]*[^0-9]{0,12}(\d+(?:[.,]\d+)?)/i);
+    var mC = str.match(/углевод[аоыв]*[^0-9]{0,12}(\d+(?:[.,]\d+)?)/i);
+
+    if (!mK && !mP && !mF && !mC) return null;
+
+    var p = mP ? Math.round(parseFloat(mP[1].replace(',', '.')) * 10) / 10 : 0;
+    var f = mF ? Math.round(parseFloat(mF[1].replace(',', '.')) * 10) / 10 : 0;
+    var c = mC ? Math.round(parseFloat(mC[1].replace(',', '.')) * 10) / 10 : 0;
+    var k = mK ? Math.round(parseFloat(mK[1].replace(',', '.'))) : 0;
+
+    if (!isFinite(p) || p < 0) p = 0;
+    if (!isFinite(f) || f < 0) f = 0;
+    if (!isFinite(c) || c < 0) c = 0;
+    if (!isFinite(k) || k < 0) k = 0;
+
+    if (k === 0 && (p > 0 || f > 0 || c > 0)) {
+      k = Math.round(p * 4 + f * 9 + c * 4);
+    }
+    if (k === 0 && p === 0 && f === 0 && c === 0) return null;
+
+    return { k: k, p: p, f: f, c: c };
+  }
+
   function extractOpenFoodProduct(code, raw) {
     var nutr = (raw && raw.nutriments) || {};
     var p = toFiniteNumber(nutr.proteins_100g);
@@ -756,6 +858,22 @@
       brand = '';
     }
 
+    var estimated = false;
+    var defaultGrams = parseDefaultGrams(raw);
+    if (k === 0 && p === 0 && f === 0 && c === 0 && !isZeroCalorieDrinkName(name)) {
+      var est = matchFoodNutritionByName(name + ' ' + brand);
+      if (est) {
+        k = est.k;
+        p = est.p;
+        f = est.f;
+        c = est.c;
+        if (defaultGrams === 100 && est.defaultGrams) {
+          defaultGrams = est.defaultGrams;
+        }
+        estimated = true;
+      }
+    }
+
     return {
       code: code,
       name: name,
@@ -764,7 +882,8 @@
       p: p,
       f: f,
       c: c,
-      defaultGrams: parseDefaultGrams(raw),
+      defaultGrams: defaultGrams,
+      estimated: estimated,
       updatedAt: Date.now()
     };
   }
@@ -804,10 +923,84 @@
       if (data && data.status === 1 && data.product) {
         var parsed = extractOpenFoodProduct(code, data.product);
         if (parsed.name || parsed.k > 0) {
-          return { found: true, product: parsed };
+          return { found: true, product: parsed, estimated: Boolean(parsed.estimated) };
         }
       }
       return { found: false };
+    });
+  }
+
+  function queryRoskachestvo(code) {
+    var url = 'https://rskrf.ru/rest/1/search/barcode?barcode=' + encodeURIComponent(code);
+    return fetchWithTimeout(url, 8000).then(function (data) {
+      var item = data && data.response;
+      if (!item || Array.isArray(item) || !item.title) {
+        return { found: false };
+      }
+
+      var title = String(item.title || '').trim();
+      var brand = String(item.manufacturer || '').trim();
+      if (brand && title.toLowerCase().indexOf(brand.toLowerCase()) >= 0) {
+        brand = '';
+      }
+
+      var infoArr = Array.isArray(item.product_info) ? item.product_info : [];
+      var infoText = '';
+      var weightQty = '';
+      for (var i = 0; i < infoArr.length; i++) {
+        var row = infoArr[i] || {};
+        var rName = String(row.name || '');
+        var rInfo = String(row.info || '');
+        if (/вес|масса|объем|объём/i.test(rName)) {
+          weightQty = rInfo;
+        }
+        infoText += ' ' + rName + ' ' + rInfo;
+      }
+
+      var nutr = parseRoskachestvoNutrition(infoText) || parseRoskachestvoNutrition(item.description || '');
+      var estimated = false;
+      var defGrams = parseDefaultGrams({ quantity: weightQty });
+
+      if (!nutr) {
+        if (isZeroCalorieDrinkName(title)) {
+          nutr = { k: 0, p: 0, f: 0, c: 0 };
+        } else {
+          var est = matchFoodNutritionByName(title + ' ' + (item.category_name || ''));
+          if (est) {
+            nutr = { k: est.k, p: est.p, f: est.f, c: est.c };
+            if (defGrams === 100 && est.defaultGrams) {
+              defGrams = est.defaultGrams;
+            }
+            estimated = true;
+          } else {
+            nutr = { k: 0, p: 0, f: 0, c: 0 };
+            estimated = true;
+          }
+        }
+      }
+
+      var ratingNum = Number(item.total_rating);
+      var qualityRating = isFinite(ratingNum) && ratingNum > 0
+        ? Math.round(ratingNum * 10) / 10
+        : null;
+
+      return {
+        found: true,
+        estimated: estimated,
+        product: {
+          code: code,
+          name: title,
+          brand: brand,
+          k: nutr.k,
+          p: nutr.p,
+          f: nutr.f,
+          c: nutr.c,
+          defaultGrams: defGrams,
+          qualityRating: qualityRating,
+          estimated: estimated,
+          updatedAt: Date.now()
+        }
+      };
     });
   }
 
@@ -825,35 +1018,72 @@
       });
     }
 
-    var hadNetworkSuccess = false;
-    return queryOpenFoodFacts('https://ru.openfoodfacts.org', code)
-      .then(function (resRu) {
-        hadNetworkSuccess = true;
-        if (resRu.found) {
-          return { status: 'ok', source: 'online', product: resRu.product };
+    if (BUILTIN_RU_BARCODES[code]) {
+      var built = BUILTIN_RU_BARCODES[code];
+      return Promise.resolve({
+        status: 'ok',
+        source: 'ru_db',
+        product: {
+          code: built.code,
+          name: built.name,
+          brand: built.brand,
+          k: built.k,
+          p: built.p,
+          f: built.f,
+          c: built.c,
+          defaultGrams: built.defaultGrams || 100,
+          updatedAt: Date.now()
         }
-        return queryOpenFoodFacts('https://world.openfoodfacts.org', code).then(function (resWorld) {
-          if (resWorld.found) {
-            return { status: 'ok', source: 'online', product: resWorld.product };
-          }
-          return { status: 'not_found', code: code, offline: false };
-        });
-      })
-      .catch(function () {
-        if (hadNetworkSuccess) {
-          return { status: 'not_found', code: code, offline: false };
-        }
-        return queryOpenFoodFacts('https://world.openfoodfacts.org', code)
-          .then(function (resWorld) {
-            if (resWorld.found) {
-              return { status: 'ok', source: 'online', product: resWorld.product };
-            }
-            return { status: 'not_found', code: code, offline: false };
-          })
-          .catch(function () {
-            return { status: 'not_found', code: code, offline: true };
-          });
       });
+    }
+
+    var stateTrack = { anySuccess: false };
+    var sources = [
+      {
+        run: function () { return queryOpenFoodFacts('https://ru.openfoodfacts.org', code); },
+        src: 'online',
+        srcEst: 'online_est'
+      },
+      {
+        run: function () { return queryOpenFoodFacts('https://world.openfoodfacts.org', code); },
+        src: 'online',
+        srcEst: 'online_est'
+      },
+      {
+        run: function () { return queryRoskachestvo(code); },
+        src: 'roskachestvo',
+        srcEst: 'roskachestvo_est'
+      },
+      {
+        run: function () { return queryOpenFoodFacts('https://world.openproductsfacts.org', code); },
+        src: 'online',
+        srcEst: 'online_est'
+      }
+    ];
+
+    function tryStep(idx) {
+      if (idx >= sources.length) {
+        return Promise.resolve({ status: 'not_found', code: code, offline: !stateTrack.anySuccess });
+      }
+      var s = sources[idx];
+      return s.run()
+        .then(function (res) {
+          stateTrack.anySuccess = true;
+          if (res && res.found && res.product) {
+            return {
+              status: 'ok',
+              source: res.estimated ? s.srcEst : s.src,
+              product: res.product
+            };
+          }
+          return tryStep(idx + 1);
+        })
+        .catch(function () {
+          return tryStep(idx + 1);
+        });
+    }
+
+    return tryStep(0);
   }
 
   function calcPortion(product, grams) {
@@ -879,6 +1109,8 @@
     hasZXing: function () {
       return Boolean(global.ZXing);
     },
+    parseRoskachestvoNutrition: parseRoskachestvoNutrition,
+    matchFoodNutritionByName: matchFoodNutritionByName,
     lookupProduct: lookupProduct,
     calcPortion: calcPortion
   };

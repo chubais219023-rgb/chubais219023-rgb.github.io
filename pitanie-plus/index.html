@@ -945,8 +945,13 @@
 
         <form class="stack-form barcode-custom-form" id="barcode-custom-form" hidden>
           <p class="small-text medical-disclaimer" id="barcode-custom-hint">
-            Товар не найден в базе. Введите данные с упаковки один раз — приложение запомнит этот штрих-код на будущее.
+            Товар не найден в базе. Выберите аналог ниже или введите данные с упаковки один раз — приложение запомнит этот штрих-код на будущее.
           </p>
+          <div class="field">
+            <span>⚡ Быстро подобрать из базы продуктов</span>
+            <input type="search" id="barcode-quick-pick-input" class="input" placeholder="Начните вводить: творог, скитлс, сыр, молоко..." autocomplete="off">
+            <div class="food-suggestions" id="barcode-quick-pick-list" hidden></div>
+          </div>
           <label class="field">
             <span>Название продукта</span>
             <input type="text" id="barcode-custom-name" class="input" placeholder="Например: Творог Простоквашино 5%" maxlength="90" required>
@@ -993,10 +998,10 @@
   <script src="programs.js"></script>
   <script src="programs_plus.js"></script>
   <script src="programs_medical.js"></script>
-  <script src="foods.js"></script>
+  <script src="foods.js?v=9"></script>
   <script src="voice.js"></script>
   <script src="zxing.min.js"></script>
-  <script src="barcode.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="barcode.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

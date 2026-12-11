@@ -2792,10 +2792,18 @@
       document.getElementById('barcode-res-name').textContent = product.name;
       var metaParts = [];
       if (product.brand) metaParts.push(product.brand);
+      if (product.qualityRating) metaParts.push('Роскачество ' + product.qualityRating + ' ★');
       if (product.code) metaParts.push('код ' + product.code);
       document.getElementById('barcode-res-meta').textContent = metaParts.join(' · ');
-      document.getElementById('barcode-res-source').textContent =
-        source === 'local' ? 'Из памяти' : 'Из базы продуктов';
+
+      var sourceLabels = {
+        local: 'Из памяти',
+        ru_db: 'База РФ (офлайн)',
+        roskachestvo: 'База Роскачества',
+        roskachestvo_est: 'Роскачество · БЖУ по аналогу',
+        online_est: 'Из базы · БЖУ по аналогу'
+      };
+      document.getElementById('barcode-res-source').textContent = sourceLabels[source] || 'Из базы продуктов';
 
       document.getElementById('barcode-per100-kcal').textContent = String(product.k || 0);
       document.getElementById('barcode-per100-p').textContent = (product.p || 0) + ' г';
@@ -2814,6 +2822,14 @@
       document.getElementById('barcode-loading').hidden = true;
       document.getElementById('barcode-result-box').hidden = true;
       document.getElementById('barcode-custom-form').hidden = false;
+
+      var quickPickInp = document.getElementById('barcode-quick-pick-input');
+      var quickPickList = document.getElementById('barcode-quick-pick-list');
+      if (quickPickInp) quickPickInp.value = '';
+      if (quickPickList) {
+        quickPickList.innerHTML = '';
+        quickPickList.hidden = true;
+      }
 
       var hint = document.getElementById('barcode-custom-hint');
       if (existingProduct) {
@@ -2856,7 +2872,7 @@
       BARCODE.lookupProduct(clean, state.barcodeCache).then(function (res) {
         document.getElementById('barcode-loading').hidden = true;
         if (res.status === 'ok' && res.product) {
-          if (res.source === 'online') {
+          if (res.source !== 'local' && res.source !== 'ru_db') {
             res.product.updatedAt = Date.now();
             state.barcodeCache[res.product.code] = res.product;
             saveState();
@@ -2949,7 +2965,7 @@
           }
           barcodeScanning = true;
           barcodeBusy = false;
-          statusEl.textContent = 'Держите штрих-код в рамке на расстоянии 10–20 см (сканер v8).';
+          statusEl.textContent = 'Держите штрих-код в рамке на расстоянии 10–20 см (сканер v9).';
           scheduleNextBarcodeFrame();
         })
         .catch(function () {
@@ -2968,7 +2984,7 @@
       document.getElementById('barcode-result-box').hidden = true;
       document.getElementById('barcode-custom-form').hidden = true;
       document.getElementById('barcode-status').textContent =
-        'Наведите камеру на штрих-код или выберите «По фото» (сканер v8).';
+        'Наведите камеру на штрих-код или выберите «По фото» (сканер v9).';
       renderBarcodeRecentList();
       document.getElementById('barcode-modal').hidden = false;
     }
@@ -3135,6 +3151,62 @@
     document.getElementById('barcode-edit-btn').addEventListener('click', function () {
       if (!barcodeCurrentProduct) return;
       showBarcodeCustomForm(barcodeCurrentProduct.code, barcodeCurrentProduct, false);
+    });
+
+    document.getElementById('barcode-quick-pick-input').addEventListener('input', function () {
+      var listEl = document.getElementById('barcode-quick-pick-list');
+      var q = normText(this.value);
+      listEl.innerHTML = '';
+      if (!q || q.length < 2) {
+        listEl.hidden = true;
+        return;
+      }
+      var hits = [];
+      for (var i = 0; i < FOODS.length; i++) {
+        var f = FOODS[i];
+        var hay = normText(f.name + ' ' + (f.tags || ''));
+        if (hay.indexOf(q) >= 0) {
+          hits.push(f);
+          if (hits.length >= 6) break;
+        }
+      }
+      if (hits.length === 0) {
+        listEl.hidden = true;
+        return;
+      }
+      for (var j = 0; j < hits.length; j++) {
+        var item = hits[j];
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'food-sugg-item';
+        btn.setAttribute('data-quick-food-name', item.name);
+        btn.innerHTML =
+          '<span>' + escapeHtml(item.name) + '</span>' +
+          '<small>' + item.k + ' ккал · Б ' + item.p + ' · Ж ' + item.f + ' · У ' + item.c + '</small>';
+        listEl.appendChild(btn);
+      }
+      listEl.hidden = false;
+    });
+
+    document.getElementById('barcode-quick-pick-list').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-quick-food-name]');
+      if (!btn) return;
+      var targetName = btn.getAttribute('data-quick-food-name');
+      for (var i = 0; i < FOODS.length; i++) {
+        if (FOODS[i].name === targetName) {
+          var f = FOODS[i];
+          document.getElementById('barcode-custom-name').value = f.name;
+          document.getElementById('barcode-custom-kcal').value = f.k;
+          document.getElementById('barcode-custom-p').value = f.p;
+          document.getElementById('barcode-custom-f').value = f.f;
+          document.getElementById('barcode-custom-c').value = f.c;
+          document.getElementById('barcode-custom-grams').value = f.portion || 100;
+          document.getElementById('barcode-quick-pick-input').value = f.name;
+          this.hidden = true;
+          showToast('Данные подставлены — нажмите «Сохранить»');
+          break;
+        }
+      }
     });
 
     document.getElementById('barcode-custom-cancel-btn').addEventListener('click', function () {
