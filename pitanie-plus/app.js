@@ -2901,11 +2901,17 @@
 
       navigator.mediaDevices
         .getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false
         })
         .then(function (stream) {
           barcodeStream = stream;
+          try {
+            var vTrack = stream.getVideoTracks && stream.getVideoTracks()[0];
+            if (vTrack && typeof vTrack.applyConstraints === 'function') {
+              vTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {});
+            }
+          } catch (e) {}
           var video = document.getElementById('barcode-video');
           video.srcObject = stream;
           document.getElementById('barcode-camera-wrap').hidden = false;
@@ -2955,34 +2961,55 @@
     });
 
     document.getElementById('barcode-photo-input').addEventListener('change', function () {
-      var file = this.files && this.files[0];
-      this.value = '';
-      if (!file || !BARCODE) return;
+      var inputEl = this;
+      var file = inputEl.files && inputEl.files[0];
+      if (!file || !BARCODE) {
+        inputEl.value = '';
+        return;
+      }
       stopBarcodeCamera();
 
       var statusEl = document.getElementById('barcode-status');
       statusEl.textContent = 'Читаем штрих-код с фотографии...';
+
+      function handlePhotoResult(code) {
+        inputEl.value = '';
+        if (code) {
+          lookupAndShowBarcode(code);
+        } else {
+          statusEl.textContent =
+            'Штрих-код на фото не удалось разобрать. Сфотографируйте полоски ближе и ровнее (при хорошем свете) или введите цифры под полосками ниже.';
+          document.getElementById('barcode-code-input').focus();
+        }
+      }
+
+      if (typeof BARCODE.detectInPhoto === 'function') {
+        BARCODE.detectInPhoto(file)
+          .then(handlePhotoResult)
+          .catch(function () {
+            inputEl.value = '';
+            statusEl.textContent = 'Не удалось открыть или обработать фото. Введите цифры штрих-кода вручную.';
+          });
+        return;
+      }
+
       var objUrl = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () {
         BARCODE.detectInSource(img)
           .then(function (code) {
             URL.revokeObjectURL(objUrl);
-            if (code) {
-              lookupAndShowBarcode(code);
-            } else {
-              statusEl.textContent =
-                'Штрих-код на фото не удалось разобрать. Попробуйте сфотографировать ближе и ровнее или введите цифры вручную.';
-              document.getElementById('barcode-code-input').focus();
-            }
+            handlePhotoResult(code);
           })
           .catch(function () {
             URL.revokeObjectURL(objUrl);
+            inputEl.value = '';
             statusEl.textContent = 'Не удалось обработать фото. Введите цифры штрих-кода вручную.';
           });
       };
       img.onerror = function () {
         URL.revokeObjectURL(objUrl);
+        inputEl.value = '';
         statusEl.textContent = 'Не удалось открыть фотографию.';
       };
       img.src = objUrl;
@@ -3472,7 +3499,16 @@
       'serviceWorker' in navigator &&
       (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
     ) {
-      navigator.serviceWorker.register('./sw.js').catch(function () {
+      var hadController = Boolean(navigator.serviceWorker.controller);
+      var swReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || swReloaded) return;
+        swReloaded = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+        if (reg && reg.update) reg.update();
+      }).catch(function () {
         // Тихо игнорируем, если запуск идёт без поддержки автономного режима
       });
     }
